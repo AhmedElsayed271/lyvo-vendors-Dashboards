@@ -1,0 +1,71 @@
+<section class="content">
+    <div class="card collapsed-card">
+        <div class="card-header">
+            <h3 class="card-title">{{ trans('admin.filter') }}</h3>
+
+            <div class="card-tools">
+                <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <!-- /.card-tools -->
+        </div>
+        <!-- /.card-header -->
+        <div class="card-body">
+            <form method="get" action="{{ route('dashboard.products.index') }}">
+                <div class="row">
+                    <div class="col-lg-3">
+                        @include('components.form.input', [
+                            'class' => 'form-control',
+                            'name' => 'title',
+                            'value' => request('title'),
+                            'label' => trans('admin.Title'),
+                        ])
+                    </div>
+
+                    @if ($vendors->count())
+                        <div class="col-lg-3">
+                            @include('components.form.select', [
+                                'collection' => $vendors,
+                                'index' => 'id',
+                                'select' => request('vendor_id'),
+                                'name' => 'vendor_id',
+                                'label' => trans('admin.Vendor'),
+                                'class' => 'form-control',
+                                'id' => 'vendor_id',
+                                'display' => 'name',
+                                'firstDisabled' => false,
+                            ])
+                        </div>
+                    @endif
+
+                    <div class="col-lg-2">
+                        @include('components.form.input', [
+                            'type' => 'number',
+                            'class' => 'form-control',
+                            'name' => 'quantity_min',
+                            'value' => request('quantity_min'),
+                            'label' => trans('admin.Min quantity'),
+                        ])
+                    </div>
+
+                    <div class="col-lg-2">
+                        @include('components.form.input', [
+                            'type' => 'number',
+                            'class' => 'form-control',
+                            'name' => 'quantity_max',
+                            'value' => request('quantity_max'),
+                            'label' => trans('admin.Max quantity'),
+                        ])
+                    </div>
+
+                    <div class="col-lg-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fas fa-search"></i> {{ trans('admin.filter') }}
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <!-- /.card-body -->
+    </div>
+</section>

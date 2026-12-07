@@ -16,8 +16,14 @@ class AuthenticationController extends Controller
     public function login(login $Request){
         $credentials = ['username' => $Request->username, 'password' => $Request->password];
 
-        if (Auth::guard('user')->attempt($credentials))
+        if (Auth::guard('user')->attempt($credentials)) {
+            if (Auth::guard('user')->user()->isSuspended()) {                Auth::guard('user')->logout();
+
+                return redirect(route('dashboard.adminlogin'))->with('error', trans('admin.your account is suspended'));
+            }
+
             return redirect()->intended('dashboard/login');
+        }
 
         return redirect(route('dashboard.home'))->with('error', trans('admin.username or password is wrong'));
     }

@@ -16,10 +16,12 @@ class permissionMiddleware
      */
     public function handle(Request $request, Closure $next, $permission)
     {
-        if(auth('user')->user()->has_permission($permission)){
+        $user = auth('user')->user();
+
+        if($user && $user->has_permission($permission)){
             return $next($request);
         } else {
-            return abort(404);
+            return abort(403);
         }
 
     }

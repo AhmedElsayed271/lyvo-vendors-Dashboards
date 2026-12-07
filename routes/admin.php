@@ -4,10 +4,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Dashboard\AuthenticationController;
 use App\Http\Controllers\Dashboard\CategoryController;
 use App\Http\Controllers\Dashboard\HomeController;
+use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\ProfileController;
 use App\Http\Controllers\Dashboard\RoleController;
 use App\Http\Controllers\Dashboard\SettingController;
 use App\Http\Controllers\Dashboard\UserController;
+use App\Http\Controllers\Dashboard\VendorController;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
@@ -37,8 +39,10 @@ Route::group(
             Route::post('/summernote_upload_image', [Controller::class, 'summernote_upload_image'])->name('summernote_upload_image');
         
             Route::group(['middleware' => 'auth:user'], function () {
-                Route::get('/', [HomeController::class, 'index'])->name('home');
                 Route::get('/logout', [AuthenticationController::class, 'logout'])->name('logout');
+
+                Route::group(['middleware' => 'vendor.active'], function () {
+                Route::get('/', [HomeController::class, 'index'])->name('home');
         
                 Route::group(['prefix' => 'users', 'as'=>'users.'],function(){
                     Route::get('/', [UserController::class, 'index'])->name('index');
@@ -70,6 +74,25 @@ Route::group(
                     Route::get('{id}/destroy', [CategoryController::class, 'destroy'])->name('destroy');
                 });
 
+                Route::group(['prefix' => 'vendors', 'as'=>'vendors.'],function(){
+                    Route::get('/', [VendorController::class, 'index'])->name('index');
+                    Route::get('/create', [VendorController::class, 'create'])->name('create');
+                    Route::post('/create', [VendorController::class, 'store'])->name('store');
+                    Route::get('{id}/edit', [VendorController::class, 'edit'])->name('edit');
+                    Route::post('{id}/edit', [VendorController::class, 'update'])->name('update');
+                    Route::get('{id}/destroy', [VendorController::class, 'destroy'])->name('destroy');
+                });
+
+                Route::group(['prefix' => 'products', 'as'=>'products.'],function(){
+                    Route::get('/', [ProductController::class, 'index'])->name('index');
+                    Route::get('/create', [ProductController::class, 'create'])->name('create');
+                    Route::post('/create', [ProductController::class, 'store'])->name('store');
+                    Route::get('{id}/edit', [ProductController::class, 'edit'])->name('edit');
+                    Route::post('{id}/edit', [ProductController::class, 'update'])->name('update');
+                    Route::get('{id}/destroy', [ProductController::class, 'destroy'])->name('destroy');
+                    Route::get('{id}', [ProductController::class, 'show'])->name('show');
+                });
+
                 Route::group(['prefix' => 'settings', 'as'=>'settings.'],function(){
                     Route::get('/edit', [SettingController::class, 'edit'])->name('edit');
                     Route::post('/edit', [SettingController::class, 'update'])->name('update');
@@ -81,6 +104,7 @@ Route::group(
                 });
 
                 Route::post('/update_image', [ProfileController::class, 'update_image'])->name('upload.image');
+                });
             });
         });
 

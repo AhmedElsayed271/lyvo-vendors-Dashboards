@@ -31,7 +31,7 @@
       <div class="card-body login-card-body">
 
         @if (session('error'))
-          <div class="alert alert-danger py-2 mb-3">username or password is wrong</div>
+          <div class="alert alert-danger py-2 mb-3">{{ session('error') }}</div>
         @endif
 
         <form action="" method="post">

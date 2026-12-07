@@ -17,5 +17,6 @@ class DatabaseSeeder extends Seeder
        $this->call(LaratrustSeeder::class);
        $this->call(userSeeder::class);
        $this->call(settingsSeeder::class);
+       $this->call(MultivendorSeeder::class);
     }
 }

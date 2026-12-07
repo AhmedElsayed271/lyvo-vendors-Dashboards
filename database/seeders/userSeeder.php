@@ -14,11 +14,13 @@ class userSeeder extends Seeder
      */
     public function run()
     {
-        $user = User::firstOrCreate([
-            'username'  => 'super',
-            'name'  => 'ahmed maher',
-            'super' => 1,
-            'password'  => bcrypt('super'),
-        ]);
+        $user = User::firstOrCreate(
+            ['username' => 'super'],
+            [
+                'name'  => 'ahmed maher',
+                'super' => 1,
+                'password'  => bcrypt('super'),
+            ]
+        );
     }
 }

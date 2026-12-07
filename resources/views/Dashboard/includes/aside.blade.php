@@ -78,6 +78,28 @@
             </li>
           @endif
           
+          @if (auth('user')->user()->has_permission('read-vendors'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.vendors.index')}}" class="nav-link {{request()->routeIs('dashboard.vendors.*')? 'active':''}}">
+                <i class="nav-icon fas fa-store"></i>
+                <p>
+                  {{ trans('admin.Vendors') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
+          @if (auth('user')->user()->has_permission('read-products'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.products.index')}}" class="nav-link {{request()->routeIs('dashboard.products.*')? 'active':''}}">
+                <i class="nav-icon fas fa-box-open"></i>
+                <p>
+                  {{ trans('admin.Products') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
           @if (auth('user')->user()->has_permission('read-settings'))
             <li class="nav-item">
               <a href="{{route('dashboard.settings.edit')}}" class="nav-link {{request()->routeIs('dashboard.settings.*')? 'active':''}}">

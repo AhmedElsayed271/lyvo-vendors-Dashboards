@@ -72,6 +72,7 @@ class Kernel extends HttpKernel
         'localeViewPath'          => \Mcamara\LaravelLocalization\Middleware\LaravelLocalizationViewPath::class,
 
         'permissionMiddleware'      => Middleware\dashboard\permissionMiddleware::class,
+        'vendor.active'      => Middleware\dashboard\EnsureVendorIsActive::class,
         'checkJWTTokenMiddelware'      => Middleware\checkJWTTokenMiddelware::class,
         'changeLangMiddleware'      => Middleware\api\changeLangMiddleware::class,
 

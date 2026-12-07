@@ -79,14 +79,36 @@ class User extends Authenticatable implements JWTSubject, HasMedia
         return $this->date_format($this->attributes['created_at']);
     }
 
+    public function vendor()
+    {
+        return $this->hasOne(Vendor::class);
+    }
+
+    public function isVendor(){
+        return $this->vendor()->exists();
+    }
+
+    public function isSuspended(){
+        $vendor = $this->vendor;
+
+        return $vendor && $vendor->status === Vendor::STATUS_SUSPENDED;
+    }
+
     public function AllPermissions(){
-        return $this->roles()->with('permissions')->get()->pluck('permissions.*.name')->toArray()[0];
+        $rolePermissions = $this->roles()->with('permissions')->get()
+            ->pluck('permissions.*.name')
+            ->flatten()
+            ->all();
+
+        $directPermissions = $this->permissions()->pluck('name')->all();
+
+        return array_values(array_unique(array_merge($rolePermissions, $directPermissions)));
     }
 
     public function has_permission($permission){
         if(!app()->bound('user_permissions')){
             App::singleton('user_permissions', function(){
-                return auth()->user()->AllPermissions();
+                return $this->AllPermissions();
             });
         }
 
@@ -102,7 +124,7 @@ class User extends Authenticatable implements JWTSubject, HasMedia
     public function has_any_permissions($permissions){
         if(!app()->bound('user_permissions')){
             App::singleton('user_permissions', function(){
-                return auth()->user()->AllPermissions();
+                return $this->AllPermissions();
             });
         }
 
@@ -119,7 +141,7 @@ class User extends Authenticatable implements JWTSubject, HasMedia
     public function has_all_permissions($permissions){
         if(!app()->bound('user_permissions')){
             App::singleton('user_permissions', function(){
-                return auth()->user()->AllPermissions();
+                return $this->AllPermissions();
             });
         }
 
