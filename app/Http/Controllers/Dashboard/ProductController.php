@@ -8,6 +8,8 @@ use App\Http\Requests\products\editRequest;
 use App\Models\Product;
 use App\Models\Vendor;
 use App\Services\ActivityLogsService;
+use App\Services\ProductImageUploadService;
+use App\Services\ProductImportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,13 +17,20 @@ use Illuminate\Support\Facades\Storage;
 class ProductController extends Controller
 {
     protected $ActivityLogsService;
+    protected $ProductImportService;
+    protected $ProductImageUploadService;
 
-    public function __construct(ActivityLogsService $ActivityLogsService)
-    {
+    public function __construct(
+        ActivityLogsService $ActivityLogsService,
+        ProductImportService $ProductImportService,
+        ProductImageUploadService $ProductImageUploadService
+    ) {
         $this->ActivityLogsService = $ActivityLogsService;
+        $this->ProductImportService = $ProductImportService;
+        $this->ProductImageUploadService = $ProductImageUploadService;
 
         $this->middleware('permissionMiddleware:read-products')->only(['index', 'show']);
-        $this->middleware('permissionMiddleware:create-products')->only(['create', 'store']);
+        $this->middleware('permissionMiddleware:create-products')->only(['create', 'store', 'importView', 'import', 'importTemplate']);
         $this->middleware('permissionMiddleware:update-products')->only(['edit', 'update']);
         $this->middleware('permissionMiddleware:delete-products')->only('destroy');
     }
@@ -40,6 +49,10 @@ class ProductController extends Controller
 
         if ($request->title) {
             $query->where('title', 'like', '%' . $request->title . '%');
+        }
+
+        if ($request->sku) {
+            $query->where('sku', 'like', '%' . $request->sku . '%');
         }
 
         if ($request->quantity_min !== null && $request->quantity_min !== '') {
@@ -88,6 +101,7 @@ class ProductController extends Controller
         $product = DB::transaction(function () use ($request, $user, $vendorId) {
             $product = Product::create([
                 'vendor_id'   => $vendorId,
+                'sku'         => $request->sku,
                 'title'       => $request->title,
                 'description' => $request->description,
                 'price'       => $request->price,
@@ -103,6 +117,108 @@ class ProductController extends Controller
         $this->log($product->id, 'create');
 
         return redirect(route('dashboard.products.index'))->with('success', trans('admin.success'));
+    }
+
+    public function importView()
+    {
+        $user = auth('user')->user();
+
+        return view('Dashboard.products.import')->with([
+            'vendors' => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+        ]);
+    }
+
+    public function import(Request $request)
+    {
+        $user = auth('user')->user();
+
+        $rules = [
+            'rows' => 'required|array|min:1|max:' . ProductImportService::MAX_ROWS,
+        ];
+
+        if (!$user->isVendor()) {
+            $rules['vendor_id'] = 'required|exists:vendors,id';
+        }
+
+        $request->validate($rules);
+
+        $vendorId = $user->isVendor() ? $user->vendor->id : (int) $request->vendor_id;
+
+        $result = $this->ProductImportService->import(
+            (array) $request->input('rows', []),
+            $vendorId,
+            $user
+        );
+
+        return response()->json(array_merge(['status' => 'success'], $result));
+    }
+
+    public function importTemplate()
+    {
+        $headers = ['sku', 'title', 'description', 'price', 'quantity', 'image_url'];
+        $sample  = ['SKU-1001', 'Sample product', 'Product description', '99.99', '10', ''];
+
+        return response()->streamDownload(function () use ($headers, $sample) {
+            $handle = fopen('php://output', 'w');
+
+            // UTF-8 BOM so Excel opens Arabic content correctly.
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, $headers);
+            fputcsv($handle, $sample);
+
+            fclose($handle);
+        }, 'products_import_template.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function imageUploadView()
+    {
+        $this->authorizeImageUploader();
+
+        $user = auth('user')->user();
+
+        return view('Dashboard.products.images')->with([
+            'vendors' => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+        ]);
+    }
+
+    public function uploadImages(Request $request)
+    {
+        $this->authorizeImageUploader();
+
+        $user = auth('user')->user();
+
+        $rules = [
+            'images'   => 'required|array|min:1|max:100',
+            'images.*' => 'required|file|mimes:jpg,jpeg,png,gif,webp,bmp|max:4096',
+        ];
+
+        if (!$user->isVendor()) {
+            $rules['vendor_id'] = 'required|exists:vendors,id';
+        }
+
+        $request->validate($rules);
+
+        $vendorId = $user->isVendor() ? $user->vendor->id : (int) $request->vendor_id;
+
+        $result = $this->ProductImageUploadService->upload(
+            (array) $request->file('images', []),
+            $vendorId,
+            $user
+        );
+
+        return response()->json(array_merge(['status' => 'success'], $result));
+    }
+
+    private function authorizeImageUploader()
+    {
+        $user = auth('user')->user();
+
+        if (!$user->has_any_permissions(['create-products', 'update-products'])) {
+            abort(403);
+        }
     }
 
     public function edit($id)
@@ -128,6 +244,7 @@ class ProductController extends Controller
         $user = auth('user')->user();
 
         DB::transaction(function () use ($product, $request, $user) {
+            $product->sku         = $request->sku;
             $product->title       = $request->title;
             $product->description = $request->description;
             $product->price       = $request->price;

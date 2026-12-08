@@ -62,6 +62,12 @@
         font-weight: 600;
         margin-bottom: 8px;
     }
+    .product-sku-badge {
+        align-self: flex-start;
+        color: #6c757d;
+        font-weight: 600;
+        margin-bottom: 8px;
+    }
     .product-title {
         font-size: 16px;
         font-weight: 700;
@@ -112,9 +118,18 @@
                     <a href="{{ route('dashboard.products.create') }}" type="button" class="btn btn-info">
                         <i class="fas fa-plus"></i> {{ trans('admin.Add Product') }}
                     </a>
+                    <a href="{{ route('dashboard.products.import') }}" type="button" class="btn btn-success">
+                        <i class="fas fa-file-import"></i> {{ trans('admin.Import Products') }}
+                    </a>
                 @else
                     <a href="#" type="button" class="btn btn-info disabled">
                         <i class="fas fa-plus"></i> {{ trans('admin.Add Product') }}
+                    </a>
+                @endif
+
+                @if (auth('user')->user()->has_any_permissions(['create-products', 'update-products']))
+                    <a href="{{ route('dashboard.products.images') }}" type="button" class="btn btn-warning">
+                        <i class="fas fa-images"></i> {{ trans('admin.Upload product images') }}
                     </a>
                 @endif
             </div>
@@ -134,6 +149,9 @@
                                     </div>
                                     <div class="product-card-body">
                                         <span class="badge product-vendor-badge">{{ $product->vendor ? $product->vendor->name : '' }}</span>
+                                        @if ($product->sku)
+                                            <span class="badge badge-light border product-sku-badge">{{ trans('admin.SKU') }}: {{ $product->sku }}</span>
+                                        @endif
                                         <h5 class="product-title">{{ $product->title }}</h5>
                                         <p class="product-desc">{{ \Illuminate\Support\Str::limit($product->description, 80) }}</p>
                                         <div class="d-flex justify-content-between align-items-center mt-auto">

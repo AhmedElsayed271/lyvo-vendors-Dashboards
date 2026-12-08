@@ -87,6 +87,11 @@ Route::group(
                     Route::get('/', [ProductController::class, 'index'])->name('index');
                     Route::get('/create', [ProductController::class, 'create'])->name('create');
                     Route::post('/create', [ProductController::class, 'store'])->name('store');
+                    Route::get('/import', [ProductController::class, 'importView'])->name('import');
+                    Route::post('/import', [ProductController::class, 'import'])->name('import.store');
+                    Route::get('/import/template', [ProductController::class, 'importTemplate'])->name('import.template');
+                    Route::get('/images', [ProductController::class, 'imageUploadView'])->name('images');
+                    Route::post('/images', [ProductController::class, 'uploadImages'])->name('images.store');
                     Route::get('{id}/edit', [ProductController::class, 'edit'])->name('edit');
                     Route::post('{id}/edit', [ProductController::class, 'update'])->name('update');
                     Route::get('{id}/destroy', [ProductController::class, 'destroy'])->name('destroy');

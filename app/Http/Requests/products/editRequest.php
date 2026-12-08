@@ -18,13 +18,37 @@ class editRequest extends FormRequest
     }
 
     /**
+     * Normalize the SKU before validation so it is always stored in a consistent format.
+     */
+    protected function prepareForValidation()
+    {
+        if ($this->has('sku')) {
+            $this->merge([
+                'sku' => mb_strtoupper(trim((string) $this->input('sku')), 'UTF-8'),
+            ]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array
      */
     public function rules()
     {
+        $user = auth('user')->user();
+        $vendorId = $user->isVendor() ? $user->vendor->id : $this->input('vendor_id');
+        $productId = $this->route('id');
+
         return [
+            'sku'           => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('products', 'sku')
+                    ->where('vendor_id', $vendorId)
+                    ->ignore($productId),
+            ],
             'title'         => 'required|string|max:255',
             'description'   => 'nullable|string',
             'price'         => 'required|numeric|min:0',

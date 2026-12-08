@@ -13,7 +13,7 @@
         <div class="card-body">
             <form method="get" action="{{ route('dashboard.products.index') }}">
                 <div class="row">
-                    <div class="col-lg-3">
+                    <div class="col-lg-2">
                         @include('components.form.input', [
                             'class' => 'form-control',
                             'name' => 'title',
@@ -22,8 +22,17 @@
                         ])
                     </div>
 
+                    <div class="col-lg-2">
+                        @include('components.form.input', [
+                            'class' => 'form-control',
+                            'name' => 'sku',
+                            'value' => request('sku'),
+                            'label' => trans('admin.SKU'),
+                        ])
+                    </div>
+
                     @if ($vendors->count())
-                        <div class="col-lg-3">
+                        <div class="col-lg-2">
                             @include('components.form.select', [
                                 'collection' => $vendors,
                                 'index' => 'id',

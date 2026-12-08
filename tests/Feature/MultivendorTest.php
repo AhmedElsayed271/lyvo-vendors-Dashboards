@@ -78,6 +78,7 @@ class MultivendorTest extends TestCase
     {
         return Product::create(array_merge([
             'vendor_id'   => $vendor->id,
+            'sku'         => 'SKU-' . strtoupper(uniqid()),
             'title'       => 'Product ' . uniqid(),
             'description' => 'A product description',
             'price'       => 99.99,
@@ -184,6 +185,7 @@ class MultivendorTest extends TestCase
 
         $this->actingAs($user, 'user')
             ->post(route('dashboard.products.update', $otherProduct->id), [
+                'sku'      => $otherProduct->sku,
                 'title'    => 'Hacked',
                 'price'    => 1,
                 'quantity' => 1,
@@ -205,6 +207,7 @@ class MultivendorTest extends TestCase
 
         $this->actingAs($user, 'user')
             ->post(route('dashboard.products.update', $product->id), [
+                'sku'       => $product->sku,
                 'title'     => 'Updated title',
                 'price'     => 120,
                 'quantity'  => 4,
@@ -225,6 +228,7 @@ class MultivendorTest extends TestCase
 
         $this->actingAs($user, 'user')
             ->post(route('dashboard.products.store'), [
+                'sku'       => 'FORCED-001',
                 'title'     => 'Forced product',
                 'price'     => 15,
                 'quantity'  => 3,
@@ -249,6 +253,7 @@ class MultivendorTest extends TestCase
 
         $this->actingAs($user, 'user')
             ->post(route('dashboard.products.store'), [
+                'sku'           => 'PRIMARY-001',
                 'title'         => 'Primary image product',
                 'price'         => 10,
                 'quantity'      => 2,

@@ -10,6 +10,16 @@
             ])
         </div>
 
+        <div class="col-lg-6">
+            @include('components.form.input', [
+                'class' => 'form-control',
+                'attribute' => 'required',
+                'name' => 'sku',
+                'value' => isset($data) ? $data->sku : old('sku'),
+                'label' => trans('admin.SKU'),
+            ])
+        </div>
+
         @if ($vendors->count())
             <div class="col-lg-6">
                 @include('components.form.select', [

@@ -214,6 +214,12 @@
                         <span class="product-detail-vendor">{{ $data->vendor->name }}</span>
                     @endif
 
+                    @if ($data->sku)
+                        <div class="product-detail-sku mb-2">
+                            <strong>{{ trans('admin.SKU') }}:</strong> <span dir="ltr">{{ $data->sku }}</span>
+                        </div>
+                    @endif
+
                     <h2 class="product-detail-title">{{ $data->title }}</h2>
 
                     <p class="product-detail-description">
