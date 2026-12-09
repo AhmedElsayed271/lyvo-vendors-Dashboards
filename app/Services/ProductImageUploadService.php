@@ -101,7 +101,10 @@ class ProductImageUploadService
 
                     foreach ($entries as $entry) {
                         $file = $entry['file'];
-                        $path = $file->store('products', 'public');
+                        $extension = $file->guessExtension() ?: $file->getClientOriginalExtension();
+                        $path = ProductImageNaming::path($product->sku, $extension);
+
+                        $file->storeAs(ProductImageNaming::DIRECTORY, basename($path), 'public');
 
                         $image = $product->images()->create([
                             'path'          => $path,

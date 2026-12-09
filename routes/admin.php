@@ -4,6 +4,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Dashboard\AuthenticationController;
 use App\Http\Controllers\Dashboard\CategoryController;
 use App\Http\Controllers\Dashboard\HomeController;
+use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\ProfileController;
 use App\Http\Controllers\Dashboard\RoleController;
@@ -43,6 +44,13 @@ Route::group(
 
                 Route::group(['middleware' => 'vendor.active'], function () {
                 Route::get('/', [HomeController::class, 'index'])->name('home');
+
+                Route::group(['prefix' => 'notifications', 'as' => 'notifications.'], function () {
+                    Route::get('/', [NotificationController::class, 'index'])->name('index');
+                    Route::get('/feed', [NotificationController::class, 'feed'])->name('feed');
+                    Route::post('/read-all', [NotificationController::class, 'readAll'])->name('readAll');
+                    Route::get('{id}/read', [NotificationController::class, 'read'])->name('read');
+                });
         
                 Route::group(['prefix' => 'users', 'as'=>'users.'],function(){
                     Route::get('/', [UserController::class, 'index'])->name('index');

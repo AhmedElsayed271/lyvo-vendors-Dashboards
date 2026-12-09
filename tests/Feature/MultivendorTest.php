@@ -271,6 +271,10 @@ class MultivendorTest extends TestCase
         $this->assertSame(1, $primary->sort_order);
         $this->assertSame($primary->path, $product->image);
         $this->assertSame(1, $product->images()->where('is_primary', true)->count());
+        $this->assertEqualsCanonicalizing(
+            ['products/PRIMARY-001.jpg', 'products/PRIMARY-001_1.jpg'],
+            $product->images()->pluck('path')->all()
+        );
         Storage::disk('public')->assertExists($primary->path);
     }
 

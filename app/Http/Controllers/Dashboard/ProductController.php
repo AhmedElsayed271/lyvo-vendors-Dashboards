@@ -8,6 +8,8 @@ use App\Http\Requests\products\editRequest;
 use App\Models\Product;
 use App\Models\Vendor;
 use App\Services\ActivityLogsService;
+use App\Services\AdminNotificationService;
+use App\Services\ProductImageNaming;
 use App\Services\ProductImageUploadService;
 use App\Services\ProductImportService;
 use Illuminate\Http\Request;
@@ -17,15 +19,18 @@ use Illuminate\Support\Facades\Storage;
 class ProductController extends Controller
 {
     protected $ActivityLogsService;
+    protected $AdminNotificationService;
     protected $ProductImportService;
     protected $ProductImageUploadService;
 
     public function __construct(
         ActivityLogsService $ActivityLogsService,
+        AdminNotificationService $AdminNotificationService,
         ProductImportService $ProductImportService,
         ProductImageUploadService $ProductImageUploadService
     ) {
         $this->ActivityLogsService = $ActivityLogsService;
+        $this->AdminNotificationService = $AdminNotificationService;
         $this->ProductImportService = $ProductImportService;
         $this->ProductImageUploadService = $ProductImageUploadService;
 
@@ -115,6 +120,7 @@ class ProductController extends Controller
         });
 
         $this->log($product->id, 'create');
+        $this->AdminNotificationService->productCreated($product, $user);
 
         return redirect(route('dashboard.products.index'))->with('success', trans('admin.success'));
     }
@@ -149,6 +155,8 @@ class ProductController extends Controller
             $vendorId,
             $user
         );
+
+        $this->AdminNotificationService->productsImported($vendorId, $user, $result);
 
         return response()->json(array_merge(['status' => 'success'], $result));
     }
@@ -242,8 +250,12 @@ class ProductController extends Controller
         $this->authorizeOwnership($product);
 
         $user = auth('user')->user();
+        $importantChanges = [];
 
-        DB::transaction(function () use ($product, $request, $user) {
+        DB::transaction(function () use ($product, $request, $user, &$importantChanges) {
+            $watchedFields = ['title', 'sku', 'price', 'quantity'];
+            $before = $product->only($watchedFields);
+
             $product->sku         = $request->sku;
             $product->title       = $request->title;
             $product->description = $request->description;
@@ -256,12 +268,20 @@ class ProductController extends Controller
 
             $product->save();
 
+            // Keep the changes from this save; syncImages() performs another save.
+            foreach ($watchedFields as $field) {
+                if ((string) $before[$field] !== (string) $product->{$field}) {
+                    $importantChanges[] = $field;
+                }
+            }
+
             $this->syncImages($product, $request);
 
             return $product;
         });
 
         $this->log($product->id, 'update');
+        $this->AdminNotificationService->productUpdated($product, $user, $importantChanges);
 
         return redirect(route('dashboard.products.index'))->with('success', trans('admin.success'));
     }
@@ -379,7 +399,10 @@ class ProductController extends Controller
 
     private function createImage(Product $product, $file, $isPrimary, $sort)
     {
-        $path = $file->store('products', 'public');
+        $extension = $file->guessExtension() ?: $file->getClientOriginalExtension();
+        $path = ProductImageNaming::path($product->sku, $extension);
+
+        $file->storeAs(ProductImageNaming::DIRECTORY, basename($path), 'public');
 
         return $product->images()->create([
             'path'          => $path,

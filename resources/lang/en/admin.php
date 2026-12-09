@@ -224,5 +224,16 @@ return [
     'File' => 'File',
     'SKU not found' => 'No product matches this SKU.',
     'Image uploaded successfully' => 'Image uploaded successfully.',
+
+    // Notifications
+    'Notifications' => 'Notifications',
+    'No notifications yet' => 'No notifications yet',
+    'Mark all as read' => 'Mark all as read',
+    'View all notifications' => 'View all notifications',
+    'Unknown vendor' => 'Unknown vendor',
+    'Vendor :vendor added a new product :product' => 'Vendor :vendor added a new product :product',
+    'Vendor :vendor updated the product :product' => 'Vendor :vendor updated the product :product',
+    'Vendor :vendor imported :count products' => 'Vendor :vendor imported :count products',
+    'Changes' => 'Changes',
 ];
 

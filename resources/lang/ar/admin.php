@@ -215,5 +215,16 @@ return [
     'File' => 'الملف',
     'SKU not found' => 'لا يوجد منتج مطابق لهذا الكود (SKU).',
     'Image uploaded successfully' => 'تم رفع الصورة بنجاح.',
+
+    // Notifications
+    'Notifications' => 'الإشعارات',
+    'No notifications yet' => 'لا توجد إشعارات بعد',
+    'Mark all as read' => 'تحديد الكل كمقروء',
+    'View all notifications' => 'عرض كل الإشعارات',
+    'Unknown vendor' => 'فيندور غير معروف',
+    'Vendor :vendor added a new product :product' => 'أضاف الفيندور :vendor منتجًا جديدًا: :product',
+    'Vendor :vendor updated the product :product' => 'حدّث الفيندور :vendor المنتج: :product',
+    'Vendor :vendor imported :count products' => 'استورد الفيندور :vendor عدد :count منتجًا',
+    'Changes' => 'التغييرات',
 ];
 

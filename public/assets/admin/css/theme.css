@@ -879,3 +879,211 @@ body.login-page::before {
 .login-submit:hover { background: linear-gradient(135deg, var(--color-primary-dark), var(--color-primary-dark)); }
 
 .login-footnote { text-align: center; color: rgba(255, 255, 255, .55); font-size: .8125rem; margin: 1.5rem 0 0; }
+
+/* ---------- navbar notifications ---------- */
+
+.navbar-notification-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+}
+
+.navbar-notification-badge {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc3545;
+  color: #fff;
+  font-size: .625rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.notification-dropdown {
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.notification-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  background: #fafbfc;
+}
+
+.notification-dropdown-title {
+  font-weight: 700;
+  font-size: .8125rem;
+  color: var(--color-text);
+}
+
+.notification-mark-all {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-primary);
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.notification-mark-all:hover {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+}
+
+.notification-list {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.notification-list-page {
+  max-height: none;
+}
+
+.notification-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .8rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+  color: inherit;
+  text-decoration: none !important;
+  transition: background .15s ease;
+}
+
+.notification-item:hover {
+  background: #f8f9fb;
+}
+
+.notification-item.is-unread {
+  background: #f3f7ff;
+}
+
+.notification-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef2ff;
+  color: var(--color-primary);
+  flex-shrink: 0;
+  font-size: .85rem;
+}
+
+.notification-content {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.notification-message {
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.45;
+}
+
+.notification-changes,
+.notification-time {
+  font-size: .72rem;
+  color: var(--color-text-muted);
+}
+
+.notification-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.notification-empty {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: .8125rem;
+}
+
+.notification-empty-page {
+  padding: 3rem 1rem;
+}
+
+.notification-empty-page i {
+  display: block;
+  font-size: 2rem;
+  color: #c7cbd3;
+  margin-bottom: .75rem;
+}
+
+.notification-empty-page p {
+  margin: 0;
+}
+
+.notification-view-all {
+  display: block;
+  text-align: center;
+  font-weight: 600;
+  font-size: .78rem;
+  padding: .7rem;
+  color: var(--color-primary) !important;
+  background: #fafbfc;
+}
+
+.notification-view-all:hover {
+  background: #f1f3f6;
+}
+
+.notification-count-pill {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: .68rem;
+  vertical-align: middle;
+  margin-inline-start: .35rem;
+}
+
+.notifications-card {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.notifications-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.notification-pagination {
+  padding: .75rem 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.notification-pagination .pagination {
+  margin: 0;
+}

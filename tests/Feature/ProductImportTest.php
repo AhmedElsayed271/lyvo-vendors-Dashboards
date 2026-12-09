@@ -367,6 +367,7 @@ class ProductImportTest extends TestCase
 
         $this->assertNotNull($primary);
         $this->assertSame('http://8.8.8.8/logo.png', $primary->source_url);
+        $this->assertSame('products/IMG-001.png', $primary->path);
         $this->assertSame($primary->path, $product->image);
         Storage::disk('public')->assertExists($primary->path);
     }
@@ -404,6 +405,10 @@ class ProductImportTest extends TestCase
         $this->assertSame(3, $product->images()->count());
         $this->assertSame('ABC-100.jpg', $product->images()->first()->original_name);
         $this->assertSame(1, $product->images()->where('is_primary', true)->count());
+        $this->assertSame(
+            ['products/ABC-100.jpg', 'products/ABC-100_1.jpg', 'products/ABC-100_2.jpg'],
+            $product->images()->orderBy('sort_order')->pluck('path')->all()
+        );
 
         $primary = $product->images()->where('is_primary', true)->first();
         $this->assertSame($primary->path, $product->image);

@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 
 class ProductImportService
 {
@@ -346,7 +345,7 @@ class ProductImportService
         }
 
         $extension = $extensions[$info[2]];
-        $path = 'products/'.Str::random(40).'.'.$extension;
+        $path = ProductImageNaming::path($product->sku, $extension, $primary ? $primary->path : null);
 
         Storage::disk('public')->put($path, $body);
 
@@ -363,7 +362,10 @@ class ProductImportService
             ];
 
             if ($primary) {
-                Storage::disk('public')->delete($primary->path);
+                if ($primary->path !== $path) {
+                    Storage::disk('public')->delete($primary->path);
+                }
+
                 $primary->update($attributes);
             } else {
                 $product->images()->create($attributes + ['sort_order' => 0]);
