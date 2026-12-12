@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class ProductImage extends Model
 {
@@ -28,6 +29,10 @@ class ProductImage extends Model
     //helpers
     public function getUrl()
     {
+        if (!$this->path || !Storage::disk('public')->exists($this->path)) {
+            return null;
+        }
+
         return asset('storage/' . $this->path);
     }
 }

@@ -296,6 +296,130 @@ class MultivendorTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_vendor_accounts_are_hidden_from_the_users_list()
+    {
+        $admin = $this->makeAdmin();
+        [$vendorUser] = $this->makeVendor();
+
+        $staff = User::create([
+            'name'     => 'Staff User',
+            'username' => 'staff' . uniqid(),
+            'email'    => 'staff' . uniqid() . '@test.local',
+            'password' => Hash::make('password'),
+        ]);
+
+        $response = $this->actingAs($admin, 'user')
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('dashboard.users.index'));
+
+        $response->assertOk();
+        $response->assertJsonFragment(['username' => $staff->username]);
+        $response->assertJsonMissing(['username' => $vendorUser->username]);
+    }
+
+    public function test_vendor_account_cannot_be_edited_or_deleted_from_users_module()
+    {
+        $admin = $this->makeAdmin();
+        [$vendorUser, $vendor] = $this->makeVendor();
+
+        $originalUsername = $vendorUser->username;
+        $originalName = $vendorUser->name;
+        $error = trans('admin.Vendor accounts are managed from the Vendors page.');
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.users.edit', $vendorUser->id))
+            ->assertRedirect(route('dashboard.users.index'))
+            ->assertSessionHas('error', $error);
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.users.update', $vendorUser->id), [
+                'username' => $originalUsername,
+                'name'     => 'Hacked Vendor',
+                'password' => 'newpassword',
+            ])
+            ->assertRedirect(route('dashboard.users.index'))
+            ->assertSessionHas('error', $error);
+
+        $vendorUser->refresh();
+
+        $this->assertSame($originalName, $vendorUser->name);
+        $this->assertSame($originalUsername, $vendorUser->username);
+        $this->assertTrue(Hash::check('password', $vendorUser->password));
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.users.destroy', $vendorUser->id))
+            ->assertRedirect(route('dashboard.users.index'))
+            ->assertSessionHas('error', $error);
+
+        $this->assertNotNull(User::find($vendorUser->id));
+        $this->assertDatabaseHas('vendors', ['id' => $vendor->id]);
+    }
+
+    public function test_staff_accounts_can_still_be_managed_from_users_module()
+    {
+        $admin = $this->makeAdmin();
+
+        $staff = User::create([
+            'name'     => 'Staff User',
+            'username' => 'staff' . uniqid(),
+            'email'    => 'staff' . uniqid() . '@test.local',
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.users.update', $staff->id), [
+                'username' => $staff->username,
+                'name'     => 'Updated Staff',
+            ])
+            ->assertRedirect(route('dashboard.users.index'));
+
+        $this->assertSame('Updated Staff', $staff->fresh()->name);
+    }
+
+    public function test_deleting_a_vendor_releases_its_email_for_a_new_vendor()
+    {
+        $admin = $this->makeAdmin();
+        $email = 'reuse-' . uniqid() . '@test.local';
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.vendors.store'), [
+                'name'     => 'Reusable Vendor',
+                'email'    => $email,
+                'password' => 'secret123',
+                'status'   => Vendor::STATUS_ACTIVE,
+            ])
+            ->assertRedirect(route('dashboard.vendors.index'));
+
+        $vendor = Vendor::where('name', 'Reusable Vendor')->firstOrFail();
+        $vendorUserId = $vendor->user_id;
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.vendors.destroy', $vendor->id))
+            ->assertRedirect();
+
+        $oldUser = User::withTrashed()->findOrFail($vendorUserId);
+
+        $this->assertNull($oldUser->email);
+        $this->assertNotNull($oldUser->deleted_at);
+        $this->assertNotSame($email, $oldUser->username);
+
+        // The same email can be used to create a new vendor account.
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.vendors.store'), [
+                'name'     => 'Replacement Vendor',
+                'email'    => $email,
+                'password' => 'secret123',
+                'status'   => Vendor::STATUS_ACTIVE,
+            ])
+            ->assertRedirect(route('dashboard.vendors.index'))
+            ->assertSessionHasNoErrors();
+
+        $newUser = User::where('email', $email)->first();
+
+        $this->assertNotNull($newUser);
+        $this->assertNotSame($vendorUserId, $newUser->id);
+    }
+
     public function test_suspended_vendor_is_blocked_after_login()
     {
         [$user] = $this->makeVendor(['read-products'], Vendor::STATUS_SUSPENDED);

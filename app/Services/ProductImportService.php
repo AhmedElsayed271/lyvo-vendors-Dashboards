@@ -88,7 +88,9 @@ class ProductImportService
             $validator = Validator::make($data, [
                 'sku'         => 'required|string|max:100',
                 'title'       => 'required|string|max:255',
+                'title_ar'    => 'nullable|string|max:255',
                 'description' => 'nullable|string',
+                'description_ar' => 'nullable|string',
                 'price'       => 'required|numeric|min:0',
                 'quantity'    => 'required|integer|min:0',
                 'image_url'   => 'nullable|string|max:2048',
@@ -183,14 +185,39 @@ class ProductImportService
 
             if ($product) {
                 $product->fill($attributes)->save();
-
-                return $product;
+            } else {
+                $product = Product::create($attributes + [
+                    'created_by' => $userId,
+                ]);
             }
 
-            return Product::create($attributes + [
-                'created_by' => $userId,
-            ]);
+            $this->saveTranslation($product, $data);
+
+            return $product;
         });
+    }
+
+    /**
+     * Save the optional Arabic translation found in the import file.
+     *
+     * Rows without translation columns never touch an existing translation.
+     */
+    private function saveTranslation(Product $product, array $data)
+    {
+        $title = trim((string) ($data['title_ar'] ?? ''));
+        $description = trim((string) ($data['description_ar'] ?? ''));
+
+        if ($title === '' && $description === '') {
+            return;
+        }
+
+        $product->translations()->updateOrCreate(
+            ['locale' => 'ar'],
+            [
+                'title'       => $title !== '' ? $title : null,
+                'description' => $description !== '' ? $description : null,
+            ]
+        );
     }
 
     /**
@@ -209,19 +236,23 @@ class ProductImportService
         $aliases = [
             'sku'         => ['sku', 'code', 'product code', 'sku code', 'كود المنتج', 'رمز المنتج', 'الكود', 'كود'],
             'title'       => ['title', 'name', 'product name', 'اسم المنتج', 'العنوان', 'الاسم'],
+            'title_ar'    => ['title_ar', 'title ar', 'name_ar', 'name ar', 'arabic title', 'arabic name', 'العنوان بالعربية', 'الاسم بالعربية', 'اسم المنتج بالعربية'],
             'description' => ['description', 'details', 'الوصف', 'الوصف التفصيلي', 'التفاصيل'],
+            'description_ar' => ['description_ar', 'description ar', 'arabic description', 'الوصف بالعربية', 'الوصف العربي', 'التفاصيل بالعربية'],
             'price'       => ['price', 'السعر', 'الثمن'],
             'quantity'    => ['quantity', 'qty', 'stock', 'الكمية', 'المخزون'],
             'image_url'   => ['image_url', 'image url', 'image', 'image link', 'رابط الصورة', 'الصورة'],
         ];
 
         $normalized = [
-            'sku'         => '',
-            'title'       => '',
-            'description' => null,
-            'price'       => null,
-            'quantity'    => 0,
-            'image_url'   => null,
+            'sku'            => '',
+            'title'          => '',
+            'title_ar'       => null,
+            'description'    => null,
+            'description_ar' => null,
+            'price'          => null,
+            'quantity'       => 0,
+            'image_url'      => null,
         ];
 
         foreach ($aliases as $field => $keys) {
@@ -235,11 +266,21 @@ class ProductImportService
 
         $normalized['sku'] = mb_strtoupper(trim((string) $normalized['sku']), 'UTF-8');
         $normalized['title'] = trim((string) $normalized['title']);
+        $normalized['title_ar'] = $this->nullIfBlank($normalized['title_ar']);
         $normalized['description'] = $this->nullIfBlank($normalized['description']);
+        $normalized['description_ar'] = $this->nullIfBlank($normalized['description_ar']);
         $normalized['image_url'] = $this->nullIfBlank($normalized['image_url']);
+
+        if ($normalized['title_ar'] !== null) {
+            $normalized['title_ar'] = trim((string) $normalized['title_ar']);
+        }
 
         if ($normalized['description'] !== null) {
             $normalized['description'] = trim((string) $normalized['description']);
+        }
+
+        if ($normalized['description_ar'] !== null) {
+            $normalized['description_ar'] = trim((string) $normalized['description_ar']);
         }
 
         if ($normalized['image_url'] !== null) {

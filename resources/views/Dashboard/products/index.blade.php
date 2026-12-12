@@ -137,11 +137,15 @@
                 @if ($products->count())
                     <div class="row">
                         @foreach ($products as $product)
+                            @php
+                                $productTitle = $product->localizedTitle();
+                                $productDescription = $product->localizedDescription();
+                            @endphp
                             <div class="col-xl-3 col-lg-4 col-md-6 col-sm-6 mb-4">
                                 <div class="product-card">
                                     <div class="product-card-img">
                                         @if ($product->getImageUrl())
-                                            <img src="{{ $product->getImageUrl() }}" alt="{{ $product->title }}">
+                                            <img src="{{ $product->getImageUrl() }}" alt="{{ $productTitle }}">
                                         @else
                                             <div class="product-card-placeholder"><i class="fas fa-image"></i></div>
                                         @endif
@@ -152,8 +156,8 @@
                                         @if ($product->sku)
                                             <span class="badge badge-light border product-sku-badge">{{ trans('admin.SKU') }}: {{ $product->sku }}</span>
                                         @endif
-                                        <h5 class="product-title">{{ $product->title }}</h5>
-                                        <p class="product-desc">{{ \Illuminate\Support\Str::limit($product->description, 80) }}</p>
+                                        <h5 class="product-title">{{ $productTitle }}</h5>
+                                        <p class="product-desc">{{ \Illuminate\Support\Str::limit($productDescription, 80) }}</p>
                                         <div class="d-flex justify-content-between align-items-center mt-auto">
                                             <span class="product-price">{{ number_format($product->price, 2) }}</span>
                                             <div class="product-actions">

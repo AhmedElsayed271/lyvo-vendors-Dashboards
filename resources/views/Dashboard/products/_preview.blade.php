@@ -30,8 +30,8 @@
 
         <div class="preview-body">
             <span id="product-preview-vendor" class="preview-vendor d-none"></span>
-            <h5 id="product-preview-title" class="preview-title is-placeholder">{{ trans('admin.Product name') }}</h5>
-            <p id="product-preview-desc" class="preview-desc is-placeholder">{{ trans('admin.No description provided') }}</p>
+            <h5 id="product-preview-title" class="preview-title is-placeholder" dir="auto">{{ trans('admin.Product name') }}</h5>
+            <p id="product-preview-desc" class="preview-desc is-placeholder" dir="auto">{{ trans('admin.No description provided') }}</p>
 
             <div class="preview-footer">
                 <span class="preview-price"><span id="product-preview-price">0.00</span> <small>{{ trans('admin.Currency') }}</small></span>
@@ -269,8 +269,16 @@
     var form = document.getElementById('product-form');
     if (!form) return;
 
-    var titleInput  = form.querySelector('[name="title"]');
-    var descInput   = form.querySelector('[name="description"]');
+    var PRIMARY_LOCALE = 'en';
+    var activeLocale   = PRIMARY_LOCALE;
+    var titleInputs = {
+        en: form.querySelector('[name="title"]'),
+        ar: form.querySelector('[name="title_ar"]')
+    };
+    var descInputs = {
+        en: form.querySelector('[name="description"]'),
+        ar: form.querySelector('[name="description_ar"]')
+    };
     var priceInput  = form.querySelector('[name="price"]');
     var qtyInput    = form.querySelector('[name="quantity"]');
     var vendorSelect = form.querySelector('select[name="vendor_id"]');
@@ -295,8 +303,21 @@
     var DESC_LIMIT        = 80;
     var failedImages      = {};
 
+    function readLocaleField(inputs) {
+        var current = inputs[activeLocale];
+        var value = current ? current.value : '';
+
+        // Fall back to the primary language when the active tab is empty.
+        if (String(value).trim() === '' && activeLocale !== PRIMARY_LOCALE) {
+            var primary = inputs[PRIMARY_LOCALE];
+            value = primary ? primary.value : '';
+        }
+
+        return String(value);
+    }
+
     function updateText() {
-        var title = titleInput ? titleInput.value.trim() : '';
+        var title = readLocaleField(titleInputs).trim();
 
         if (title) {
             titleEl.textContent = title;
@@ -306,7 +327,7 @@
             titleEl.classList.add('is-placeholder');
         }
 
-        var desc = descInput ? descInput.value.replace(/\s+/g, ' ').trim() : '';
+        var desc = readLocaleField(descInputs).replace(/\s+/g, ' ').trim();
 
         if (desc) {
             descEl.textContent = desc.length > DESC_LIMIT
@@ -501,8 +522,32 @@
         renderImages();
     });
 
-    if (titleInput) titleInput.addEventListener('input', updateText);
-    if (descInput) descInput.addEventListener('input', updateText);
+    Object.keys(titleInputs).forEach(function (locale) {
+        if (titleInputs[locale]) titleInputs[locale].addEventListener('input', updateText);
+    });
+    Object.keys(descInputs).forEach(function (locale) {
+        if (descInputs[locale]) descInputs[locale].addEventListener('input', updateText);
+    });
+
+    // Keep the live preview on the language tab the user is currently editing.
+    var initialTab = form.querySelector('[data-product-lang-tab].active');
+
+    if (initialTab) {
+        activeLocale = initialTab.getAttribute('data-locale') || PRIMARY_LOCALE;
+    }
+
+    Array.prototype.forEach.call(form.querySelectorAll('[data-product-lang-tab]'), function (tab) {
+        var activate = function () {
+            activeLocale = tab.getAttribute('data-locale') || PRIMARY_LOCALE;
+            updateText();
+        };
+
+        tab.addEventListener('shown.bs.tab', activate);
+        tab.addEventListener('click', function () {
+            window.setTimeout(activate, 0);
+        });
+    });
+
     if (priceInput) priceInput.addEventListener('input', updatePrice);
     if (qtyInput) qtyInput.addEventListener('input', updateQuantity);
 

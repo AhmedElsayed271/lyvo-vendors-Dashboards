@@ -35,8 +35,20 @@ class ProductImageNaming
             $name = $base . ($index === 0 ? '' : '_' . $index) . '.' . $extension;
             $candidate = self::DIRECTORY . '/' . $name;
 
-            if ($replacePath !== null && $candidate === $replacePath) {
-                return $candidate;
+            if ($replacePath !== null) {
+                if ($candidate === $replacePath) {
+                    return $candidate;
+                }
+
+                // Allow a case-only rename when both names point at the same file.
+                if (mb_strtolower($candidate, 'UTF-8') === mb_strtolower($replacePath, 'UTF-8')) {
+                    $candidateReal = realpath($disk->path($candidate));
+                    $replaceReal = realpath($disk->path($replacePath));
+
+                    if ($candidateReal !== false && $candidateReal === $replaceReal) {
+                        return $candidate;
+                    }
+                }
             }
 
             $index++;

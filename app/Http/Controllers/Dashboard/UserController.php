@@ -38,7 +38,8 @@ class UserController extends Controller
         $roles = Role::get();
 
         if ($request->ajax()) {
-            $data = User::where('super', '!=', 1);
+            // Vendor logins are managed from the Vendors module, never as staff users.
+            $data = User::where('super', '!=', 1)->whereDoesntHave('vendor');
 
             if($request->role)
                 $data->whereRoleIs($request->role);
@@ -99,7 +100,10 @@ class UserController extends Controller
 
         if($user->super == 1)
             return redirect(route('dashboard.users.index'))->with('error', trans('admin.you can\'t update this user'));
-        
+
+        if($user->isVendor())
+            return redirect(route('dashboard.users.index'))->with('error', trans('admin.Vendor accounts are managed from the Vendors page.'));
+
         return view('Dashboard.users.edit')->with([
             'roles' => $roles,
             'data' => $user,
@@ -108,6 +112,12 @@ class UserController extends Controller
 
     public function update($id, editRequest $request){
         $user = User::findOrFail($id);
+
+        if($user->super == 1)
+            return redirect(route('dashboard.users.index'))->with('error', trans('admin.you can\'t update this user'));
+
+        if($user->isVendor())
+            return redirect(route('dashboard.users.index'))->with('error', trans('admin.Vendor accounts are managed from the Vendors page.'));
 
         $this->UsersService->update($user, $request);
 
@@ -129,7 +139,9 @@ class UserController extends Controller
         if($user->super == 1)
             return redirect(route('dashboard.users.index'))->with('error', trans('admin.you can\'t delete this user'));
 
-        
+        if($user->isVendor())
+            return redirect(route('dashboard.users.index'))->with('error', trans('admin.Vendor accounts are managed from the Vendors page.'));
+
         $user->delete();
 
         $this->ActivityLogsService->insert([
@@ -146,7 +158,7 @@ class UserController extends Controller
 
     public function export(Request $request)
     {
-        $query = User::where('super', '!=', 1);
+        $query = User::where('super', '!=', 1)->whereDoesntHave('vendor');
 
         if ($request->role) {
             $query->whereRoleIs($request->role);
@@ -168,6 +180,9 @@ class UserController extends Controller
 
     public function activity_logs($id){
         $user = User::findOrFail($id);
+
+        if($user->isVendor())
+            return redirect(route('dashboard.users.index'))->with('error', trans('admin.Vendor accounts are managed from the Vendors page.'));
 
         return view('Dashboard.users.activity_logs')->with([
             'user' => $user,

@@ -47,7 +47,9 @@ class createRequest extends FormRequest
                 Rule::unique('products', 'sku')->where('vendor_id', $vendorId),
             ],
             'title'         => 'required|string|max:255',
+            'title_ar'      => 'nullable|string|max:255',
             'description'   => 'nullable|string',
+            'description_ar'=> 'nullable|string',
             'price'         => 'required|numeric|min:0',
             'quantity'      => 'required|integer|min:0',
             'vendor_id'     => [

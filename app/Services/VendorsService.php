@@ -102,6 +102,13 @@ class VendorsService
             $vendor->delete();
 
             if ($user) {
+                // Release the unique login identifiers so the email can be used
+                // again when a new vendor is created, while keeping the soft-deleted
+                // user row for the activity history.
+                $user->email = null;
+                $user->username = 'deleted-vendor-' . $user->id . '-' . Str::lower(Str::random(8));
+                $user->save();
+
                 $user->delete();
             }
 

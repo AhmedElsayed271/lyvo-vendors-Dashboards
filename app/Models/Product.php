@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -39,6 +40,11 @@ class Product extends Model
         return $this->hasOne(ProductImage::class)->where('is_primary', true);
     }
 
+    public function translations()
+    {
+        return $this->hasMany(ProductTranslation::class);
+    }
+
     //scopes
     public function scopeForVendor($query, $vendorId)
     {
@@ -53,15 +59,67 @@ class Product extends Model
     }
 
     //helpers
+    public function translationFor($locale)
+    {
+        if ($this->relationLoaded('translations')) {
+            return $this->translations->firstWhere('locale', $locale);
+        }
+
+        return $this->translations()->where('locale', $locale)->first();
+    }
+
+    /**
+     * Title in the requested locale, falling back to the primary title.
+     */
+    public function localizedTitle($locale = null)
+    {
+        $locale = $locale ?: app()->getLocale();
+
+        if ($locale === config('app.fallback_locale', 'en')) {
+            return $this->title;
+        }
+
+        $translation = $this->translationFor($locale);
+
+        if ($translation && trim((string) $translation->title) !== '') {
+            return $translation->title;
+        }
+
+        return $this->title;
+    }
+
+    /**
+     * Description in the requested locale, falling back to the primary description.
+     */
+    public function localizedDescription($locale = null)
+    {
+        $locale = $locale ?: app()->getLocale();
+
+        if ($locale === config('app.fallback_locale', 'en')) {
+            return $this->description;
+        }
+
+        $translation = $this->translationFor($locale);
+
+        if ($translation && trim((string) $translation->description) !== '') {
+            return $translation->description;
+        }
+
+        return $this->description;
+    }
+
     public function getImageUrl()
     {
+        $disk = Storage::disk('public');
         $path = $this->image;
 
-        if (!$path) {
+        if (!$path || !$disk->exists($path)) {
             $primary = $this->primaryImage;
 
-            if (!$primary) {
-                $primary = $this->images()->first();
+            if (!$primary || !$primary->path || !$disk->exists($primary->path)) {
+                $primary = $this->images()->get()->first(function ($image) use ($disk) {
+                    return $image->path && $disk->exists($image->path);
+                });
             }
 
             $path = $primary ? $primary->path : null;

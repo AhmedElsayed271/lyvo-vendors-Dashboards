@@ -83,6 +83,7 @@
                                     <li>{{ trans('admin.Supported file types: Excel (.xlsx, .xls) or CSV (.csv).') }}</li>
                                     <li>{{ trans('admin.The first row must contain the column headers.') }}</li>
                                     <li>{{ trans('admin.Required columns: sku, title and price. Optional: description, quantity, image_url.') }}</li>
+                                    <li>{{ trans('admin.Arabic title and description are optional: title_ar and description_ar.') }}</li>
                                     <li>{{ trans('admin.SKU must be unique per vendor and is used to match uploaded images.') }}</li>
                                     <li>{{ trans('admin.Existing products with the same SKU for the selected vendor will be updated.') }}</li>
                                     <li>{{ trans('admin.Images are imported from image_url when provided.') }}</li>
@@ -203,10 +204,25 @@
             'اسم المنتج': 'title',
             'العنوان': 'title',
             'الاسم': 'title',
+            'title_ar': 'title_ar',
+            'title ar': 'title_ar',
+            'name_ar': 'title_ar',
+            'name ar': 'title_ar',
+            'arabic title': 'title_ar',
+            'arabic name': 'title_ar',
+            'العنوان بالعربية': 'title_ar',
+            'الاسم بالعربية': 'title_ar',
+            'اسم المنتج بالعربية': 'title_ar',
             'description': 'description',
             'details': 'description',
             'الوصف': 'description',
             'التفاصيل': 'description',
+            'description_ar': 'description_ar',
+            'description ar': 'description_ar',
+            'arabic description': 'description_ar',
+            'الوصف بالعربية': 'description_ar',
+            'الوصف العربي': 'description_ar',
+            'التفاصيل بالعربية': 'description_ar',
             'price': 'price',
             'السعر': 'price',
             'quantity': 'quantity',
@@ -251,7 +267,9 @@
             const out = {
                 sku: '',
                 title: '',
+                title_ar: '',
                 description: '',
+                description_ar: '',
                 price: '',
                 quantity: '',
                 image_url: '',

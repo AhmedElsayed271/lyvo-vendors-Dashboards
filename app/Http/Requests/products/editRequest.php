@@ -50,7 +50,9 @@ class editRequest extends FormRequest
                     ->ignore($productId),
             ],
             'title'         => 'required|string|max:255',
+            'title_ar'      => 'nullable|string|max:255',
             'description'   => 'nullable|string',
+            'description_ar'=> 'nullable|string',
             'price'         => 'required|numeric|min:0',
             'quantity'      => 'required|integer|min:0',
             'vendor_id'     => [

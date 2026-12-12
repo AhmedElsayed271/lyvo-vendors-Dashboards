@@ -3,9 +3,15 @@
 @section('title', trans('admin.Product details'))
 
 @php
-    $mainImage = $data->images->firstWhere('is_primary', true) ?: $data->images->first();
+    $mainImage = $data->images->first(function ($image) {
+        return $image->is_primary && $image->getUrl();
+    }) ?: $data->images->first(function ($image) {
+        return (bool) $image->getUrl();
+    });
     $mainImageId = $mainImage ? $mainImage->id : null;
     $mainImageUrl = $mainImage ? $mainImage->getUrl() : $data->getImageUrl();
+    $detailTitle = $data->localizedTitle();
+    $detailDescription = $data->localizedDescription();
 @endphp
 
 @section('style')
@@ -184,7 +190,7 @@
                 <div class="product-detail-gallery">
                     <div class="product-detail-main">
                         @if ($mainImageUrl)
-                            <img id="product-main-image" src="{{ $mainImageUrl }}" alt="{{ $data->title }}">
+                            <img id="product-main-image" src="{{ $mainImageUrl }}" alt="{{ $detailTitle }}">
                             <span class="product-detail-main-badge"><i class="fas fa-star"></i> {{ trans('admin.Main Image') }}</span>
                         @else
                             <div class="product-detail-placeholder"><i class="fas fa-image"></i></div>
@@ -194,14 +200,16 @@
                     @if ($data->images->count())
                         <div id="product-detail-thumbs" class="product-detail-thumbs">
                             @foreach ($data->images as $image)
-                                <button type="button"
-                                    class="product-detail-thumb {{ $image->id === $mainImageId ? 'is-active' : '' }}"
-                                    data-image="{{ $image->getUrl() }}"
-                                    aria-label="{{ trans('admin.Set as primary') }}"
-                                    title="{{ trans('admin.Set as primary') }}">
-                                    <img src="{{ $image->getUrl() }}" alt="{{ $data->title }}">
-                                    <span class="thumb-main-badge">{{ trans('admin.Main Image') }}</span>
-                                </button>
+                                @if ($image->getUrl())
+                                    <button type="button"
+                                        class="product-detail-thumb {{ $image->id === $mainImageId ? 'is-active' : '' }}"
+                                        data-image="{{ $image->getUrl() }}"
+                                        aria-label="{{ trans('admin.Set as primary') }}"
+                                        title="{{ trans('admin.Set as primary') }}">
+                                        <img src="{{ $image->getUrl() }}" alt="{{ $detailTitle }}">
+                                        <span class="thumb-main-badge">{{ trans('admin.Main Image') }}</span>
+                                    </button>
+                                @endif
                             @endforeach
                         </div>
                     @endif
@@ -220,10 +228,10 @@
                         </div>
                     @endif
 
-                    <h2 class="product-detail-title">{{ $data->title }}</h2>
+                    <h2 class="product-detail-title">{{ $detailTitle }}</h2>
 
                     <p class="product-detail-description">
-                        {{ $data->description ?: trans('admin.No description provided') }}
+                        {{ $detailDescription ?: trans('admin.No description provided') }}
                     </p>
 
                     <hr>

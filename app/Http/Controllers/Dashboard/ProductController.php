@@ -10,6 +10,7 @@ use App\Models\Vendor;
 use App\Services\ActivityLogsService;
 use App\Services\AdminNotificationService;
 use App\Services\ProductImageNaming;
+use App\Services\ProductImageRenamer;
 use App\Services\ProductImageUploadService;
 use App\Services\ProductImportService;
 use Illuminate\Http\Request;
@@ -22,17 +23,20 @@ class ProductController extends Controller
     protected $AdminNotificationService;
     protected $ProductImportService;
     protected $ProductImageUploadService;
+    protected $ProductImageRenamer;
 
     public function __construct(
         ActivityLogsService $ActivityLogsService,
         AdminNotificationService $AdminNotificationService,
         ProductImportService $ProductImportService,
-        ProductImageUploadService $ProductImageUploadService
+        ProductImageUploadService $ProductImageUploadService,
+        ProductImageRenamer $ProductImageRenamer
     ) {
         $this->ActivityLogsService = $ActivityLogsService;
         $this->AdminNotificationService = $AdminNotificationService;
         $this->ProductImportService = $ProductImportService;
         $this->ProductImageUploadService = $ProductImageUploadService;
+        $this->ProductImageRenamer = $ProductImageRenamer;
 
         $this->middleware('permissionMiddleware:read-products')->only(['index', 'show']);
         $this->middleware('permissionMiddleware:create-products')->only(['create', 'store', 'importView', 'import', 'importTemplate']);
@@ -44,7 +48,7 @@ class ProductController extends Controller
     {
         $user = auth('user')->user();
 
-        $query = Product::with(['vendor', 'images']);
+        $query = Product::with(['vendor', 'images', 'translations']);
 
         if ($user->isVendor()) {
             $query->forVendor($user->vendor->id);
@@ -53,7 +57,14 @@ class ProductController extends Controller
         }
 
         if ($request->title) {
-            $query->where('title', 'like', '%' . $request->title . '%');
+            $search = '%' . $request->title . '%';
+
+            $query->where(function ($query) use ($search) {
+                $query->where('title', 'like', $search)
+                    ->orWhereHas('translations', function ($translations) use ($search) {
+                        $translations->where('title', 'like', $search);
+                    });
+            });
         }
 
         if ($request->sku) {
@@ -80,7 +91,7 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::with(['vendor', 'images'])->findOrFail($id);
+        $product = Product::with(['vendor', 'images', 'translations'])->findOrFail($id);
 
         $this->authorizeOwnership($product);
 
@@ -114,6 +125,7 @@ class ProductController extends Controller
                 'created_by'  => $user->id,
             ]);
 
+            $this->syncTranslations($product, $request);
             $this->syncImages($product, $request);
 
             return $product;
@@ -163,8 +175,8 @@ class ProductController extends Controller
 
     public function importTemplate()
     {
-        $headers = ['sku', 'title', 'description', 'price', 'quantity', 'image_url'];
-        $sample  = ['SKU-1001', 'Sample product', 'Product description', '99.99', '10', ''];
+        $headers = ['sku', 'title', 'title_ar', 'description', 'description_ar', 'price', 'quantity', 'image_url'];
+        $sample  = ['SKU-1001', 'Sample product', 'منتج تجريبي', 'Product description', 'وصف المنتج', '99.99', '10', ''];
 
         return response()->streamDownload(function () use ($headers, $sample) {
             $handle = fopen('php://output', 'w');
@@ -231,7 +243,7 @@ class ProductController extends Controller
 
     public function edit($id)
     {
-        $product = Product::with('images')->findOrFail($id);
+        $product = Product::with(['images', 'translations'])->findOrFail($id);
 
         $this->authorizeOwnership($product);
 
@@ -255,6 +267,7 @@ class ProductController extends Controller
         DB::transaction(function () use ($product, $request, $user, &$importantChanges) {
             $watchedFields = ['title', 'sku', 'price', 'quantity'];
             $before = $product->only($watchedFields);
+            $previousSku = $product->sku;
 
             $product->sku         = $request->sku;
             $product->title       = $request->title;
@@ -268,11 +281,18 @@ class ProductController extends Controller
 
             $product->save();
 
+            $this->syncTranslations($product, $request);
+
             // Keep the changes from this save; syncImages() performs another save.
             foreach ($watchedFields as $field) {
                 if ((string) $before[$field] !== (string) $product->{$field}) {
                     $importantChanges[] = $field;
                 }
+            }
+
+            // Follow the new SKU in the file names before adding/reordering images.
+            if ((string) $previousSku !== (string) $product->sku) {
+                $this->ProductImageRenamer->renameProduct($product);
             }
 
             $this->syncImages($product, $request);
@@ -313,6 +333,33 @@ class ProductController extends Controller
         if ($user->isVendor() && (int) $product->vendor_id !== (int) $user->vendor->id) {
             abort(403);
         }
+    }
+
+    /**
+     * Persist the optional Arabic translation for a product.
+     *
+     * The primary English text stays in products.title / products.description so
+     * every existing feature (import matching, notifications, listing) keeps working.
+     */
+    private function syncTranslations(Product $product, Request $request)
+    {
+        $title = trim((string) $request->input('title_ar'));
+        $description = $request->input('description_ar');
+        $description = is_string($description) ? trim($description) : '';
+
+        if ($title === '' && $description === '') {
+            $product->translations()->where('locale', 'ar')->delete();
+
+            return;
+        }
+
+        $product->translations()->updateOrCreate(
+            ['locale' => 'ar'],
+            [
+                'title'       => $title !== '' ? $title : null,
+                'description' => $description !== '' ? $description : null,
+            ]
+        );
     }
 
     /**

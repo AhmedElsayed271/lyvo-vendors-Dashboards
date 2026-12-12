@@ -13,6 +13,7 @@
     <div id="image-gallery" class="image-gallery">
         @isset($data)
             @foreach ($data->images as $image)
+                @continue(!$image->getUrl())
                 <div class="image-card {{ $image->is_primary ? 'is-primary' : '' }}" draggable="true" tabindex="0" role="button" aria-label="{{ trans('admin.Set as primary') }}" data-key="existing:{{ $image->id }}" data-existing-id="{{ $image->id }}">
                     <img src="{{ $image->getUrl() }}" alt="">
                     <span class="main-image-badge"><i class="fas fa-star"></i> {{ trans('admin.Main Image') }}</span>
