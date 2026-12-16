@@ -56,6 +56,54 @@
             ])
         </div>
 
+        <div class="col-lg-6">
+            <div class="form-group">
+                <label>{{ trans('admin.Status') }}</label>
+                <select name="status" class="form-control">
+                    <option value="1" {{ (int) old('status', $data->status ?? 1) === 1 ? 'selected' : '' }}>{{ trans('admin.Active') }}</option>
+                    <option value="0" {{ (int) old('status', $data->status ?? 1) === 0 ? 'selected' : '' }}>{{ trans('admin.Inactive') }}</option>
+                </select>
+                @error('status')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div class="col-lg-12">
+            <div class="form-group">
+                <label>{{ trans('admin.Parent Collections') }}</label>
+                @php
+                    $selectedParentCollections = array_map('intval', (array) old(
+                        'parent_collections',
+                        isset($data) ? $data->parentCollections->pluck('id')->all() : []
+                    ));
+                @endphp
+                <select name="parent_collections[]" class="form-control select2" multiple="multiple" style="width: 100%;">
+                    @foreach ($taxonomyCategories ?? [] as $taxonomyCategory)
+                        <optgroup label="{{ $taxonomyCategory->name }}">
+                            @foreach ($taxonomyCategory->collections as $taxonomyCollection)
+                                @if ($taxonomyCollection->parentCollections->count())
+                                    <optgroup label="&nbsp;&nbsp;{{ $taxonomyCollection->name }}">
+                                        @foreach ($taxonomyCollection->parentCollections as $parentCollection)
+                                            <option value="{{ $parentCollection->id }}" {{ in_array($parentCollection->id, $selectedParentCollections, true) ? 'selected' : '' }}>
+                                                {{ $parentCollection->name }}
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                </select>
+                @error('parent_collections')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+                @error('parent_collections.*')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
         <div class="col-lg-12">
             <ul class="nav nav-tabs mt-2" id="product-lang-tabs" role="tablist">
                 <li class="nav-item" role="presentation">
@@ -134,7 +182,75 @@
         </div>
 
         <div class="col-lg-12 mt-3">
+            <div class="form-group">
+                <label>{{ trans('admin.Videos') }}</label>
+
+                @php
+                    $videoRows = old('videos', isset($data) ? $data->videos->map(function ($video) {
+                        return ['url' => $video->url, 'title' => $video->title];
+                    })->all() : []);
+                @endphp
+
+                <div id="product-videos">
+                    @foreach ($videoRows ?: [['url' => '', 'title' => '']] as $index => $video)
+                        <div class="video-row d-flex mb-2">
+                            <input type="url" dir="ltr" class="form-control mr-2" name="videos[{{ $index }}][url]"
+                                value="{{ $video['url'] ?? '' }}" placeholder="https://www.youtube.com/watch?v=...">
+                            <input type="text" class="form-control mr-2" name="videos[{{ $index }}][title]"
+                                value="{{ $video['title'] ?? '' }}" placeholder="{{ trans('admin.Title') }}">
+                            <button type="button" class="btn btn-danger remove-video" title="{{ trans('admin.Remove') }}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    @endforeach
+                </div>
+
+                <button type="button" id="add-video" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-plus mr-1"></i> {{ trans('admin.Add Video') }}
+                </button>
+                <small class="form-text text-muted">{{ trans('admin.Only YouTube and Vimeo links are supported.') }}</small>
+
+                @error('videos.*.url')
+                    <span class="invalid-feedback d-block">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div class="col-lg-12 mt-3">
             @include('Dashboard.products._image_uploader')
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    var container = document.getElementById('product-videos');
+    var addButton = document.getElementById('add-video');
+
+    if (!container || !addButton) return;
+
+    var nextIndex = container.querySelectorAll('.video-row').length;
+
+    function makeRow(index) {
+        var row = document.createElement('div');
+        row.className = 'video-row d-flex mb-2';
+        row.innerHTML = '<input type="url" dir="ltr" class="form-control mr-2" name="videos[' + index + '][url]" placeholder="https://www.youtube.com/watch?v=...">'
+            + '<input type="text" class="form-control mr-2" name="videos[' + index + '][title]" placeholder="@json(trans('admin.Title'))">'
+            + '<button type="button" class="btn btn-danger remove-video" title="@json(trans('admin.Remove'))"><i class="fas fa-trash"></i></button>';
+
+        return row;
+    }
+
+    addButton.addEventListener('click', function () {
+        container.appendChild(makeRow(nextIndex++));
+    });
+
+    container.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('.remove-video') : null;
+
+        if (button && button.parentNode) {
+            button.parentNode.remove();
+        }
+    });
+})();
+</script>

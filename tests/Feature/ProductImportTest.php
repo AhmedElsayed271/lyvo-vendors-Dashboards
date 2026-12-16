@@ -475,6 +475,246 @@ class ProductImportTest extends TestCase
             ->assertSee(trans('admin.Upload product images'));
     }
 
+    public function test_source_sheet_format_is_imported_with_status_collection_and_generated_sku()
+    {
+        Storage::fake('public');
+        Http::fake([
+            'http://8.8.8.8/*' => Http::response(
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+                200,
+                ['Content-Type' => 'image/png']
+            ),
+        ]);
+
+        (new \Database\Seeders\TaxonomySeeder())->run();
+
+        $admin = $this->makeAdmin();
+        [, $vendor] = $this->makeVendor();
+
+        $this->actingAs($admin, 'user')
+            ->postJson(route('dashboard.products.import.store'), [
+                'vendor_id' => $vendor->id,
+                'rows'      => [
+                    [
+                        'productid'       => 19,
+                        'sku'             => '',
+                        'name_en'         => 'LED Desk Lamp',
+                        'name_ar'         => 'مصباح LED للمكتب',
+                        'description_en'  => 'Dimmable LED desk lamp with flexible arm.',
+                        'description_ar'  => 'مصباح LED قابل للتعتيم.',
+                        'quantity'        => '30',
+                        'price'           => '349.00',
+                        'productavail'    => 'Active',
+                        'collectionname'  => 'Lighting',
+                        'refcollectionid' => 13,
+                        'MainImageLink'   => 'http://8.8.8.8/lamp.png',
+                    ],
+                    [
+                        'productid'       => 18,
+                        'sku'             => 'DEMO-TABLE-002',
+                        'name_en'         => 'Coffee Table',
+                        'name_ar'         => 'طاولة قهوة',
+                        'description_en'  => 'Simple coffee table for living rooms.',
+                        'quantity'        => '2',
+                        'price'           => '899.00',
+                        'productavail'    => 'Inactive',
+                        'collectionname'  => 'Tables',
+                        'refcollectionid' => 12,
+                        'MainImageLink'   => '',
+                    ],
+                    [
+                        // Ghost row from the source export: image only, no name or price.
+                        'productid'       => 2,
+                        'sku'             => '',
+                        'name_en'         => '',
+                        'price'           => '',
+                        'quantity'        => '0',
+                        'MainImageLink'   => 'http://8.8.8.8/ghost.png',
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson([
+                'created' => 2,
+                'updated' => 0,
+                'failed'  => 1,
+            ]);
+
+        // SKU generated from productid, active status, exact collection link, image downloaded.
+        $lamp = Product::where('sku', 'P-19')->firstOrFail();
+        $this->assertSame('LED Desk Lamp', $lamp->title);
+        $this->assertSame(1, $lamp->status);
+        $this->assertSame('مصباح LED للمكتب', $lamp->translationFor('ar')->title);
+        $this->assertCount(1, $lamp->parentCollections);
+        $this->assertSame('Lighting', $lamp->parentCollections->first()->translate('en')->name);
+        $this->assertNotNull($lamp->images()->where('is_primary', true)->first());
+
+        // Inactive rows are imported with status 0 and keyword-mapped to Furniture.
+        $table = Product::where('sku', 'DEMO-TABLE-002')->firstOrFail();
+        $this->assertSame(0, $table->status);
+        $this->assertFalse($table->isActive());
+        $this->assertCount(1, $table->parentCollections);
+        $this->assertSame('Furniture', $table->parentCollections->first()->translate('en')->name);
+    }
+
+    public function test_product_status_is_saved_from_the_product_form()
+    {
+        $admin = $this->makeAdmin();
+        [, $vendor] = $this->makeVendor();
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.products.store'), [
+                'vendor_id'   => $vendor->id,
+                'sku'         => 'STATUS-001',
+                'title'       => 'Inactive product',
+                'description' => 'Created inactive from the form',
+                'price'       => '10',
+                'quantity'    => '1',
+                'status'      => '0',
+            ])
+            ->assertRedirect(route('dashboard.products.index'));
+
+        $product = Product::where('sku', 'STATUS-001')->firstOrFail();
+        $this->assertSame(0, $product->status);
+        $this->assertFalse($product->isActive());
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.products.show', $product->id))
+            ->assertOk()
+            ->assertSee(trans('admin.Inactive'));
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.products.update', $product->id), [
+                'vendor_id'   => $vendor->id,
+                'sku'         => 'STATUS-001',
+                'title'       => 'Inactive product',
+                'description' => 'Created inactive from the form',
+                'price'       => '10',
+                'quantity'    => '1',
+                'status'      => '1',
+            ])
+            ->assertRedirect(route('dashboard.products.index'));
+
+        $this->assertSame(1, $product->fresh()->status);
+    }
+
+    public function test_product_videos_are_saved_from_the_form_and_embedded_on_details()
+    {
+        $admin = $this->makeAdmin();
+        [, $vendor] = $this->makeVendor();
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.products.store'), [
+                'vendor_id'   => $vendor->id,
+                'sku'         => 'VID-001',
+                'title'       => 'Product with videos',
+                'description' => 'Has YouTube and Vimeo links',
+                'price'       => '10',
+                'quantity'    => '2',
+                'videos'      => [
+                    ['url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'title' => 'Intro'],
+                    ['url' => 'https://youtu.be/aBc123XyZ9q', 'title' => ''],
+                    ['url' => 'https://vimeo.com/123456789', 'title' => 'Demo'],
+                ],
+            ])
+            ->assertRedirect(route('dashboard.products.index'));
+
+        $product = Product::where('sku', 'VID-001')->firstOrFail();
+
+        $this->assertCount(3, $product->videos);
+        $this->assertSame('youtube', $product->videos[0]->provider);
+        $this->assertSame('dQw4w9WgXcQ', $product->videos[0]->video_id);
+        $this->assertSame('https://www.youtube.com/embed/dQw4w9WgXcQ', $product->videos[0]->embed_url);
+        $this->assertSame('youtube', $product->videos[1]->provider);
+        $this->assertSame('aBc123XyZ9q', $product->videos[1]->video_id);
+        $this->assertSame('vimeo', $product->videos[2]->provider);
+        $this->assertSame('https://player.vimeo.com/video/123456789', $product->videos[2]->embed_url);
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.products.show', $product->id))
+            ->assertOk()
+            ->assertSee('https://www.youtube.com/embed/dQw4w9WgXcQ')
+            ->assertSee('https://player.vimeo.com/video/123456789');
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.products.edit', $product->id))
+            ->assertOk()
+            ->assertSee('watch?v=dQw4w9WgXcQ');
+
+        // Updating replaces the submitted list (removed rows are deleted).
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.products.update', $product->id), [
+                'vendor_id'   => $vendor->id,
+                'sku'         => 'VID-001',
+                'title'       => 'Product with videos',
+                'description' => 'Has YouTube and Vimeo links',
+                'price'       => '10',
+                'quantity'    => '2',
+                'videos'      => [
+                    ['url' => 'https://vimeo.com/987654321', 'title' => 'Only demo'],
+                ],
+            ])
+            ->assertRedirect(route('dashboard.products.index'));
+
+        $product->refresh();
+        $this->assertCount(1, $product->videos);
+        $this->assertSame('987654321', $product->videos->first()->video_id);
+
+        // Non YouTube/Vimeo links are rejected by validation.
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.products.store'), [
+                'vendor_id'   => $vendor->id,
+                'sku'         => 'VID-002',
+                'title'       => 'Bad video link',
+                'description' => 'Should not be created',
+                'price'       => '10',
+                'quantity'    => '2',
+                'videos'      => [
+                    ['url' => 'https://example.com/video.mp4', 'title' => 'Nope'],
+                ],
+            ])
+            ->assertSessionHasErrors('videos.0.url');
+
+        $this->assertDatabaseMissing('products', ['sku' => 'VID-002']);
+    }
+
+    public function test_import_attaches_video_url_from_source_sheet()
+    {
+        $admin = $this->makeAdmin();
+        [, $vendor] = $this->makeVendor();
+
+        $this->actingAs($admin, 'user')
+            ->postJson(route('dashboard.products.import.store'), [
+                'vendor_id' => $vendor->id,
+                'rows'      => [
+                    [
+                        'sku'       => 'VIDIMP-001',
+                        'title'     => 'Imported video product',
+                        'price'     => '15',
+                        'quantity'  => '4',
+                        'video_url' => 'https://www.youtube.com/shorts/abc123XYZ_0',
+                    ],
+                    [
+                        'sku'       => 'VIDIMP-002',
+                        'title'     => 'Imported bad video product',
+                        'price'     => '15',
+                        'quantity'  => '4',
+                        'video_url' => 'https://example.com/not-supported.mp4',
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['created' => 2, 'failed' => 0]);
+
+        $product = Product::where('sku', 'VIDIMP-001')->firstOrFail();
+        $this->assertCount(1, $product->videos);
+        $this->assertSame('youtube', $product->videos->first()->provider);
+        $this->assertSame('abc123XYZ_0', $product->videos->first()->video_id);
+
+        $bad = Product::where('sku', 'VIDIMP-002')->firstOrFail();
+        $this->assertCount(0, $bad->videos);
+    }
+
     public function test_import_template_is_downloadable()
     {
         $admin = $this->makeAdmin();

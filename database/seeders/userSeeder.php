@@ -17,7 +17,7 @@ class userSeeder extends Seeder
         $user = User::firstOrCreate(
             ['username' => 'super'],
             [
-                'name'  => 'ahmed maher',
+                'name'  => 'ahmed elsayed',
                 'super' => 1,
                 'password'  => bcrypt('super'),
             ]

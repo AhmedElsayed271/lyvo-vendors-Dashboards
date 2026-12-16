@@ -84,6 +84,7 @@
                                     <li>{{ trans('admin.The first row must contain the column headers.') }}</li>
                                     <li>{{ trans('admin.Required columns: sku, title and price. Optional: description, quantity, image_url.') }}</li>
                                     <li>{{ trans('admin.Arabic title and description are optional: title_ar and description_ar.') }}</li>
+                                    <li>{{ trans('admin.Source export columns are also supported: name_en, description_en, MainImageLink, productavail, collectionname and refcollectionid.') }}</li>
                                     <li>{{ trans('admin.SKU must be unique per vendor and is used to match uploaded images.') }}</li>
                                     <li>{{ trans('admin.Existing products with the same SKU for the selected vendor will be updated.') }}</li>
                                     <li>{{ trans('admin.Images are imported from image_url when provided.') }}</li>
@@ -235,6 +236,26 @@
             'image': 'image_url',
             'رابط الصورة': 'image_url',
             'الصورة': 'image_url',
+            'name_en': 'title',
+            'description_en': 'description',
+            'mainimagelink': 'image_url',
+            'productavail': 'status',
+            'status': 'status',
+            'collectionname': 'collection_name',
+            'collection_name': 'collection_name',
+            'collection': 'collection_name',
+            'refcollectionid': 'collection_ref_id',
+            'collection_ref_id': 'collection_ref_id',
+            'collection_id': 'collection_ref_id',
+            'productid': 'source_id',
+            'product_id': 'source_id',
+            'vendorname': 'vendor_name',
+            'video_url': 'video_url',
+            'video': 'video_url',
+            'youtube_url': 'video_url',
+            'youtube': 'video_url',
+            'vimeo_url': 'video_url',
+            'vimeo': 'video_url',
         };
 
         function escapeHtml(value) {
@@ -272,6 +293,12 @@
                 description_ar: '',
                 price: '',
                 quantity: '',
+                status: '',
+                collection_name: '',
+                collection_ref_id: '',
+                source_id: '',
+                vendor_name: '',
+                video_url: '',
                 image_url: '',
             };
 

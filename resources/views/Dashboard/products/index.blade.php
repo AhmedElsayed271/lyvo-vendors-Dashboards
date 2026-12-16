@@ -156,7 +156,24 @@
                                         @if ($product->sku)
                                             <span class="badge badge-light border product-sku-badge">{{ trans('admin.SKU') }}: {{ $product->sku }}</span>
                                         @endif
+                                        @if ($product->parentCollections->count())
+                                            <span class="badge badge-light border" title="{{ trans('admin.Parent Collections') }}">
+                                                <i class="fas fa-layer-group"></i>
+                                                {{ $product->parentCollections->first()->getPath() }}
+                                                @if ($product->parentCollections->count() > 1)
+                                                    +{{ $product->parentCollections->count() - 1 }}
+                                                @endif
+                                            </span>
+                                        @endif
+                                        @if (($product->videos_count ?? 0) > 0)
+                                            <span class="badge badge-light border" title="{{ trans('admin.Videos') }}">
+                                                <i class="fas fa-play-circle"></i> {{ $product->videos_count }}
+                                            </span>
+                                        @endif
                                         <h5 class="product-title">{{ $productTitle }}</h5>
+                                        @if (!$product->isActive())
+                                            <div>{!! $product->statusBadge() !!}</div>
+                                        @endif
                                         <p class="product-desc">{{ \Illuminate\Support\Str::limit($productDescription, 80) }}</p>
                                         <div class="d-flex justify-content-between align-items-center mt-auto">
                                             <span class="product-price">{{ number_format($product->price, 2) }}</span>

@@ -17,7 +17,11 @@ class Product extends Model
     protected $casts = [
         'price'    => 'float',
         'quantity' => 'integer',
+        'status'   => 'integer',
     ];
+
+    public const STATUS_ACTIVE = 1;
+    public const STATUS_INACTIVE = 0;
 
     //relations
     public function vendor()
@@ -45,6 +49,16 @@ class Product extends Model
         return $this->hasMany(ProductTranslation::class);
     }
 
+    public function parentCollections()
+    {
+        return $this->belongsToMany(ParentCollection::class, 'parent_collection_product')->withTimestamps();
+    }
+
+    public function videos()
+    {
+        return $this->hasMany(ProductVideo::class)->orderBy('sort_order');
+    }
+
     //scopes
     public function scopeForVendor($query, $vendorId)
     {
@@ -56,6 +70,11 @@ class Product extends Model
         return $query->whereHas('vendor', function ($vendor) {
             $vendor->where('status', Vendor::STATUS_ACTIVE);
         });
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('status', self::STATUS_ACTIVE);
     }
 
     //helpers
@@ -126,6 +145,18 @@ class Product extends Model
         }
 
         return $path ? asset('storage/' . $path) : null;
+    }
+
+    public function isActive()
+    {
+        return (int) $this->status === self::STATUS_ACTIVE;
+    }
+
+    public function statusBadge()
+    {
+        return $this->isActive()
+            ? '<span class="badge badge-success">' . trans('admin.Active') . '</span>'
+            : '<span class="badge badge-danger">' . trans('admin.Inactive') . '</span>';
     }
 
     public function quantityBadge()

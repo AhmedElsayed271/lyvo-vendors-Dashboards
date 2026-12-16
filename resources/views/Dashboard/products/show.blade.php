@@ -228,6 +228,15 @@
                         </div>
                     @endif
 
+                    @if ($data->parentCollections->count())
+                        <div class="mb-2">
+                            <strong>{{ trans('admin.Parent Collections') }}:</strong>
+                            @foreach ($data->parentCollections as $parentCollection)
+                                <span class="badge badge-light border">{{ $parentCollection->getPath() }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+
                     <h2 class="product-detail-title">{{ $detailTitle }}</h2>
 
                     <p class="product-detail-description">
@@ -240,7 +249,7 @@
                         <div class="product-detail-price">
                             {{ number_format($data->price, 2) }} <small>{{ trans('admin.Currency') }}</small>
                         </div>
-                        <div>{!! $data->quantityBadge() !!}</div>
+                        <div>{!! $data->statusBadge() !!} {!! $data->quantityBadge() !!}</div>
                     </div>
 
                     <a href="{{ route('dashboard.products.index') }}" class="btn btn-secondary mt-4">
@@ -249,6 +258,29 @@
                 </div>
             </div>
         </div>
+
+        @if ($data->videos->count())
+            <div class="row mt-2">
+                <div class="col-12 mb-4">
+                    <h4 class="mb-3"><i class="fas fa-play-circle mr-1"></i> {{ trans('admin.Videos') }}</h4>
+                    <div class="row">
+                        @foreach ($data->videos as $video)
+                            <div class="col-md-6 mb-3">
+                                @if ($video->title)
+                                    <h6>{{ $video->title }}</h6>
+                                @endif
+                                <div class="embed-responsive embed-responsive-16by9">
+                                    <iframe class="embed-responsive-item" src="{{ $video->embed_url }}"
+                                        title="{{ $video->title ?: trans('admin.Videos') }}" loading="lazy"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowfullscreen></iframe>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        @endif
     </section>
 @endsection
 

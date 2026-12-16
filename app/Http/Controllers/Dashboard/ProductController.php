@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\products\createRequest;
 use App\Http\Requests\products\editRequest;
+use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVideo;
 use App\Models\Vendor;
 use App\Services\ActivityLogsService;
 use App\Services\AdminNotificationService;
@@ -48,7 +50,8 @@ class ProductController extends Controller
     {
         $user = auth('user')->user();
 
-        $query = Product::with(['vendor', 'images', 'translations']);
+        $query = Product::with(['vendor', 'images', 'translations', 'parentCollections.collection.category']);
+        $query->withCount('videos');
 
         if ($user->isVendor()) {
             $query->forVendor($user->vendor->id);
@@ -91,7 +94,7 @@ class ProductController extends Controller
 
     public function show($id)
     {
-        $product = Product::with(['vendor', 'images', 'translations'])->findOrFail($id);
+        $product = Product::with(['vendor', 'images', 'translations', 'videos', 'parentCollections.collection.category'])->findOrFail($id);
 
         $this->authorizeOwnership($product);
 
@@ -105,7 +108,8 @@ class ProductController extends Controller
         $user = auth('user')->user();
 
         return view('Dashboard.products.create')->with([
-            'vendors' => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+            'vendors'             => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+            'taxonomyCategories'  => $this->taxonomyCategories(),
         ]);
     }
 
@@ -122,10 +126,13 @@ class ProductController extends Controller
                 'description' => $request->description,
                 'price'       => $request->price,
                 'quantity'    => $request->quantity,
+                'status'      => $request->filled('status') ? (int) $request->status : Product::STATUS_ACTIVE,
                 'created_by'  => $user->id,
             ]);
 
             $this->syncTranslations($product, $request);
+            $this->syncParentCollections($product, $request);
+            $this->syncVideos($product, $request);
             $this->syncImages($product, $request);
 
             return $product;
@@ -175,8 +182,8 @@ class ProductController extends Controller
 
     public function importTemplate()
     {
-        $headers = ['sku', 'title', 'title_ar', 'description', 'description_ar', 'price', 'quantity', 'image_url'];
-        $sample  = ['SKU-1001', 'Sample product', 'منتج تجريبي', 'Product description', 'وصف المنتج', '99.99', '10', ''];
+        $headers = ['sku', 'title', 'title_ar', 'description', 'description_ar', 'price', 'quantity', 'image_url', 'status'];
+        $sample  = ['SKU-1001', 'Sample product', 'منتج تجريبي', 'Product description', 'وصف المنتج', '99.99', '10', '', '1'];
 
         return response()->streamDownload(function () use ($headers, $sample) {
             $handle = fopen('php://output', 'w');
@@ -243,15 +250,16 @@ class ProductController extends Controller
 
     public function edit($id)
     {
-        $product = Product::with(['images', 'translations'])->findOrFail($id);
+        $product = Product::with(['images', 'translations', 'parentCollections'])->findOrFail($id);
 
         $this->authorizeOwnership($product);
 
         $user = auth('user')->user();
 
         return view('Dashboard.products.edit')->with([
-            'data'    => $product,
-            'vendors' => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+            'data'               => $product,
+            'vendors'            => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+            'taxonomyCategories' => $this->taxonomyCategories(),
         ]);
     }
 
@@ -275,6 +283,10 @@ class ProductController extends Controller
             $product->price       = $request->price;
             $product->quantity    = $request->quantity;
 
+            if ($request->filled('status')) {
+                $product->status = (int) $request->status;
+            }
+
             if (!$user->isVendor() && $request->filled('vendor_id')) {
                 $product->vendor_id = $request->vendor_id;
             }
@@ -282,6 +294,8 @@ class ProductController extends Controller
             $product->save();
 
             $this->syncTranslations($product, $request);
+            $this->syncParentCollections($product, $request);
+            $this->syncVideos($product, $request);
 
             // Keep the changes from this save; syncImages() performs another save.
             foreach ($watchedFields as $field) {
@@ -332,6 +346,77 @@ class ProductController extends Controller
 
         if ($user->isVendor() && (int) $product->vendor_id !== (int) $user->vendor->id) {
             abort(403);
+        }
+    }
+
+    /**
+     * Active taxonomy (Category -> Collection -> Parent Collection) used by
+     * the product form's parent-collections select.
+     */
+    private function taxonomyCategories()
+    {
+        return Category::active()
+            ->with(['collections' => function ($collections) {
+                $collections->active()
+                    ->with(['parentCollections' => function ($parentCollections) {
+                        $parentCollections->active()->orderBy('id');
+                    }])
+                    ->orderBy('id');
+            }])
+            ->orderBy('id')
+            ->get()
+            ->filter(function ($category) {
+                return $category->collections
+                    ->filter(function ($collection) {
+                        return $collection->parentCollections->isNotEmpty();
+                    })
+                    ->isNotEmpty();
+            })
+            ->values();
+    }
+
+    /**
+     * Attach the selected parent collections to the product (many-to-many).
+     */
+    private function syncParentCollections(Product $product, Request $request)
+    {
+        $ids = array_values(array_unique(array_map('intval', (array) $request->input('parent_collections', []))));
+
+        $product->parentCollections()->sync(array_filter($ids));
+    }
+
+    /**
+     * Replace the product videos with the submitted YouTube/Vimeo links.
+     *
+     * The form always submits the full list (rows removed in the UI are
+     * deleted), so an empty submission clears all videos.
+     */
+    private function syncVideos(Product $product, Request $request)
+    {
+        $product->videos()->delete();
+
+        $sort = 0;
+
+        foreach ((array) $request->input('videos', []) as $item) {
+            $url = trim((string) ($item['url'] ?? ''));
+
+            if ($url === '') {
+                continue;
+            }
+
+            $parsed = ProductVideo::parse($url);
+
+            if (!$parsed) {
+                continue; // Already rejected by request validation.
+            }
+
+            $product->videos()->create([
+                'url'        => $url,
+                'provider'   => $parsed['provider'],
+                'video_id'   => $parsed['video_id'],
+                'title'      => trim((string) ($item['title'] ?? '')) ?: null,
+                'sort_order' => $sort++,
+            ]);
         }
     }
 

@@ -3,7 +3,9 @@
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Dashboard\AuthenticationController;
 use App\Http\Controllers\Dashboard\CategoryController;
+use App\Http\Controllers\Dashboard\CollectionController;
 use App\Http\Controllers\Dashboard\HomeController;
+use App\Http\Controllers\Dashboard\ParentCollectionController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\ProfileController;
@@ -80,6 +82,24 @@ Route::group(
                     Route::get('{id}/edit', [CategoryController::class, 'edit'])->name('edit');
                     Route::post('{id}/edit', [CategoryController::class, 'update'])->name('update');
                     Route::get('{id}/destroy', [CategoryController::class, 'destroy'])->name('destroy');
+                });
+
+                Route::group(['prefix' => 'collections', 'as'=>'collections.'],function(){
+                    Route::get('/', [CollectionController::class, 'index'])->name('index');
+                    Route::get('/create', [CollectionController::class, 'create'])->name('create');
+                    Route::post('/create', [CollectionController::class, 'store'])->name('store');
+                    Route::get('{id}/edit', [CollectionController::class, 'edit'])->name('edit');
+                    Route::post('{id}/edit', [CollectionController::class, 'update'])->name('update');
+                    Route::get('{id}/destroy', [CollectionController::class, 'destroy'])->name('destroy');
+                });
+
+                Route::group(['prefix' => 'parent-collections', 'as'=>'parent-collections.'],function(){
+                    Route::get('/', [ParentCollectionController::class, 'index'])->name('index');
+                    Route::get('/create', [ParentCollectionController::class, 'create'])->name('create');
+                    Route::post('/create', [ParentCollectionController::class, 'store'])->name('store');
+                    Route::get('{id}/edit', [ParentCollectionController::class, 'edit'])->name('edit');
+                    Route::post('{id}/edit', [ParentCollectionController::class, 'update'])->name('update');
+                    Route::get('{id}/destroy', [ParentCollectionController::class, 'destroy'])->name('destroy');
                 });
 
                 Route::group(['prefix' => 'vendors', 'as'=>'vendors.'],function(){

@@ -52,6 +52,7 @@ class createRequest extends FormRequest
             'description_ar'=> 'nullable|string',
             'price'         => 'required|numeric|min:0',
             'quantity'      => 'required|integer|min:0',
+            'status'        => 'nullable|in:0,1',
             'vendor_id'     => [
                 'nullable',
                 'exists:vendors,id',
@@ -61,6 +62,21 @@ class createRequest extends FormRequest
             ],
             'images'        => 'nullable|array',
             'images.*'      => 'image|max:4096',
+            'parent_collections'   => 'nullable|array',
+            'parent_collections.*' => 'integer|exists:parent_collections,id',
+            'videos'        => 'nullable|array',
+            'videos.*'      => 'nullable|array',
+            'videos.*.url'  => [
+                'nullable',
+                'string',
+                'max:500',
+                function ($attribute, $value, $fail) {
+                    if ($value && !\App\Models\ProductVideo::parse($value)) {
+                        $fail(trans('admin.Only YouTube and Vimeo links are supported.'));
+                    }
+                },
+            ],
+            'videos.*.title' => 'nullable|string|max:255',
             'gallery_order' => 'nullable|array',
             'primary_key'   => 'nullable|string',
         ];

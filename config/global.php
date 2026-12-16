@@ -7,6 +7,8 @@ return [
         'users' => ['read', 'create', 'update', 'delete'],
         'roles' => ['read', 'create', 'update', 'delete'],
         'categories' => ['read', 'create', 'update', 'delete'],
+        'collections' => ['read', 'create', 'update', 'delete'],
+        'parent-collections' => ['read', 'create', 'update', 'delete'],
         'vendors' => ['read', 'create', 'update', 'delete'],
         'products' => ['read', 'create', 'update', 'delete'],
     ],

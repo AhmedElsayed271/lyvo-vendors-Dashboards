@@ -2,12 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\Collection;
+use App\Models\ParentCollection;
 use App\Models\Product;
+use App\Models\ProductVideo;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class ProductImportService
 {
@@ -20,6 +24,8 @@ class ProductImportService
      * Maximum image size in bytes (4 MB) to match the manual upload rule.
      */
     private const MAX_IMAGE_BYTES = 4096 * 1024;
+
+    protected $parentCollectionMapsData;
 
     protected $ActivityLogsService;
 
@@ -93,6 +99,11 @@ class ProductImportService
                 'description_ar' => 'nullable|string',
                 'price'       => 'required|numeric|min:0',
                 'quantity'    => 'required|integer|min:0',
+                'status'      => 'nullable|in:0,1',
+                'collection_name'   => 'nullable|string|max:255',
+                'collection_ref_id' => 'nullable|integer',
+                'source_id'         => 'nullable|string|max:100',
+                'video_url'         => 'nullable|string|max:2048',
                 'image_url'   => 'nullable|string|max:2048',
             ]);
 
@@ -150,6 +161,12 @@ class ProductImportService
             $existingBySku[$skuKey] = $product;
             unset($existingByTitle[$titleKey]);
 
+            $this->attachParentCollection($product, $clean, $rowNumber, $summary);
+
+            if (!empty($clean['video_url'])) {
+                $this->attachVideo($product, $clean, $rowNumber, $summary);
+            }
+
             if (!empty($clean['image_url'])) {
                 try {
                     $this->syncImage($product, $clean['image_url']);
@@ -182,6 +199,11 @@ class ProductImportService
                 'price'       => $data['price'],
                 'quantity'    => (int) $data['quantity'],
             ];
+
+            // Only overwrite the status when the row actually provides one.
+            if (($data['status'] ?? null) !== null) {
+                $attributes['status'] = (int) $data['status'];
+            }
 
             if ($product) {
                 $product->fill($attributes)->save();
@@ -235,13 +257,18 @@ class ProductImportService
 
         $aliases = [
             'sku'         => ['sku', 'code', 'product code', 'sku code', 'كود المنتج', 'رمز المنتج', 'الكود', 'كود'],
-            'title'       => ['title', 'name', 'product name', 'اسم المنتج', 'العنوان', 'الاسم'],
+            'title'       => ['title', 'name', 'product name', 'name_en', 'اسم المنتج', 'العنوان', 'الاسم'],
             'title_ar'    => ['title_ar', 'title ar', 'name_ar', 'name ar', 'arabic title', 'arabic name', 'العنوان بالعربية', 'الاسم بالعربية', 'اسم المنتج بالعربية'],
-            'description' => ['description', 'details', 'الوصف', 'الوصف التفصيلي', 'التفاصيل'],
+            'description' => ['description', 'details', 'description_en', 'الوصف', 'الوصف التفصيلي', 'التفاصيل'],
             'description_ar' => ['description_ar', 'description ar', 'arabic description', 'الوصف بالعربية', 'الوصف العربي', 'التفاصيل بالعربية'],
             'price'       => ['price', 'السعر', 'الثمن'],
             'quantity'    => ['quantity', 'qty', 'stock', 'الكمية', 'المخزون'],
-            'image_url'   => ['image_url', 'image url', 'image', 'image link', 'رابط الصورة', 'الصورة'],
+            'status'      => ['productavail', 'product_avail', 'availability', 'status', 'الحالة', 'حالة المنتج'],
+            'collection_name'   => ['collectionname', 'collection_name', 'collection', 'اسم المجموعة', 'المجموعة'],
+            'collection_ref_id' => ['refcollectionid', 'ref_collection_id', 'collection_ref_id', 'collection_id'],
+            'source_id'         => ['productid', 'product_id', 'source_id'],
+            'video_url'         => ['video_url', 'video', 'youtube_url', 'youtube', 'vimeo_url', 'vimeo', 'رابط الفيديو', 'الفيديو'],
+            'image_url'   => ['image_url', 'image url', 'image', 'image link', 'mainimagelink', 'رابط الصورة', 'الصورة'],
         ];
 
         $normalized = [
@@ -252,6 +279,11 @@ class ProductImportService
             'description_ar' => null,
             'price'          => null,
             'quantity'       => 0,
+            'status'         => null,
+            'collection_name'   => null,
+            'collection_ref_id' => null,
+            'source_id'         => null,
+            'video_url'         => null,
             'image_url'      => null,
         ];
 
@@ -287,6 +319,32 @@ class ProductImportService
             $normalized['image_url'] = trim((string) $normalized['image_url']);
         }
 
+        $normalized['video_url'] = $this->nullIfBlank($normalized['video_url'] ?? null);
+
+        if ($normalized['video_url'] !== null) {
+            $normalized['video_url'] = trim((string) $normalized['video_url']);
+        }
+
+        $normalized['status'] = $this->normalizeStatus($normalized['status'] ?? null);
+        $normalized['collection_name'] = $this->nullIfBlank($normalized['collection_name'] ?? null);
+        $normalized['source_id'] = $this->nullIfBlank($normalized['source_id'] ?? null);
+
+        if ($normalized['collection_name'] !== null) {
+            $normalized['collection_name'] = trim((string) $normalized['collection_name']);
+        }
+
+        $refId = $normalized['collection_ref_id'] ?? null;
+        $normalized['collection_ref_id'] = ($refId !== null && trim((string) $refId) !== '' && is_numeric($refId))
+            ? (int) $refId
+            : null;
+
+        // Source sheets without a SKU fall back to their product id (P-{id}).
+        if ($normalized['sku'] === '' && !empty($normalized['source_id'])) {
+            $fallback = preg_replace('/[^A-Za-z0-9\-]+/', '-', (string) $normalized['source_id']) ?? '';
+
+            $normalized['sku'] = 'P-' . mb_strtoupper(trim($fallback, '-'), 'UTF-8');
+        }
+
         $normalized['price'] = $this->normalizeNumber($normalized['price']);
         $normalized['quantity'] = $this->normalizeNumber($normalized['quantity']);
 
@@ -295,6 +353,203 @@ class ProductImportService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Map free-text availability values (Active/Inactive, نشط/غير نشط, 1/0) to 1/0.
+     */
+    private function normalizeStatus($value)
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+
+        $status = mb_strtolower(trim((string) $value), 'UTF-8');
+
+        if (in_array($status, ['active', '1', 'نشط', 'مفعّل', 'مفعل'], true)) {
+            return Product::STATUS_ACTIVE;
+        }
+
+        if (in_array($status, ['inactive', '0', 'غير نشط', 'معطل'], true)) {
+            return Product::STATUS_INACTIVE;
+        }
+
+        return null;
+    }
+
+    /**
+     * Link the product to the parent collection referenced by the row
+     * (collectionname / refcollectionid columns of source sheets).
+     */
+    private function attachParentCollection(Product $product, array $clean, $rowNumber, array &$summary)
+    {
+        if (empty($clean['collection_name']) && empty($clean['collection_ref_id'])) {
+            return;
+        }
+
+        try {
+            $parentId = $this->resolveParentCollectionId($clean);
+
+            if ($parentId) {
+                $product->parentCollections()->syncWithoutDetaching([$parentId]);
+            }
+        } catch (\Throwable $e) {
+            $summary['warnings'][] = [
+                'row'     => $rowNumber,
+                'title'   => $clean['title'],
+                'message' => trans('admin.Collection import failed') . ': ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Attach a YouTube/Vimeo video link from the import row to the product.
+     * Invalid links become warnings so the product itself still imports.
+     */
+    private function attachVideo(Product $product, array $clean, $rowNumber, array &$summary)
+    {
+        try {
+            $url = trim((string) $clean['video_url']);
+            $parsed = ProductVideo::parse($url);
+
+            if (!$parsed) {
+                throw new \RuntimeException(trans('admin.Only YouTube and Vimeo links are supported.'));
+            }
+
+            $exists = $product->videos()
+                ->where('provider', $parsed['provider'])
+                ->where('video_id', $parsed['video_id'])
+                ->exists();
+
+            if (!$exists) {
+                $product->videos()->create([
+                    'url'        => $url,
+                    'provider'   => $parsed['provider'],
+                    'video_id'   => $parsed['video_id'],
+                    'sort_order' => (int) $product->videos()->max('sort_order') + 1,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            $summary['warnings'][] = [
+                'row'     => $rowNumber,
+                'title'   => $clean['title'],
+                'message' => trans('admin.Video import failed') . ': ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Resolve a source collection reference to one of our parent collections:
+     * exact English name, then keyword mapping, then the reference id, and
+     * finally creation under the guessed collection with that explicit id.
+     */
+    private function resolveParentCollectionId(array $clean)
+    {
+        $name = trim((string) ($clean['collection_name'] ?? ''));
+        $refId = $clean['collection_ref_id'] ?? null;
+        $maps = $this->parentCollectionMaps();
+
+        if ($name !== '' && isset($maps['byName'][mb_strtolower($name, 'UTF-8')])) {
+            return $maps['byName'][mb_strtolower($name, 'UTF-8')];
+        }
+
+        $keywordParents = [
+            'mattress' => 'Furniture',
+            'chair'    => 'Furniture',
+            'table'    => 'Furniture',
+            'light'    => 'Lighting',
+            'lamp'     => 'Lighting',
+            'kitchen'  => 'Cookware',
+        ];
+
+        if ($name !== '') {
+            $lowerName = mb_strtolower($name, 'UTF-8');
+
+            foreach ($keywordParents as $keyword => $parentName) {
+                if (Str::contains($lowerName, $keyword) && isset($maps['byName'][mb_strtolower($parentName, 'UTF-8')])) {
+                    return $maps['byName'][mb_strtolower($parentName, 'UTF-8')];
+                }
+            }
+        }
+
+        if ($refId && isset($maps['byId'][(int) $refId])) {
+            return (int) $refId;
+        }
+
+        if ($refId && $name !== '') {
+            $collection = $this->guessCollectionForName($name);
+
+            if ($collection) {
+                $created = ParentCollection::create([
+                    'id'            => (int) $refId,
+                    'collection_id' => $collection->id,
+                    'status'        => 1,
+                    'en'            => ['name' => $name],
+                    'ar'            => ['name' => $name],
+                ]);
+
+                $maps = $this->parentCollectionMaps(true);
+                $maps['byId'][(int) $refId] = $created->id;
+                $maps['byName'][mb_strtolower($name, 'UTF-8')] = $created->id;
+                $this->parentCollectionMapsData = $maps;
+
+                return $created->id;
+            }
+        }
+
+        return null;
+    }
+
+    private function parentCollectionMaps($forceRefresh = false)
+    {
+        if (!$forceRefresh && $this->parentCollectionMapsData !== null) {
+            return $this->parentCollectionMapsData;
+        }
+
+        $byName = [];
+        $byId = [];
+
+        foreach (ParentCollection::withTrashed()->with('translations')->get() as $parentCollection) {
+            $byId[$parentCollection->id] = $parentCollection->id;
+
+            if ($parentCollection->deleted_at) {
+                continue;
+            }
+
+            $englishName = $parentCollection->translate('en')->name ?? null;
+
+            if ($englishName) {
+                $byName[mb_strtolower(trim((string) $englishName), 'UTF-8')] = $parentCollection->id;
+            }
+        }
+
+        return $this->parentCollectionMapsData = ['byName' => $byName, 'byId' => $byId];
+    }
+
+    private function guessCollectionForName($name)
+    {
+        $lowerName = mb_strtolower((string) $name, 'UTF-8');
+
+        $guesses = [
+            'kitchen' => 'Kitchen',
+        ];
+
+        $collectionName = null;
+
+        foreach ($guesses as $keyword => $candidate) {
+            if (Str::contains($lowerName, $keyword)) {
+                $collectionName = $candidate;
+                break;
+            }
+        }
+
+        if ($collectionName === null) {
+            $collectionName = 'Home Decor';
+        }
+
+        return Collection::whereHas('translations', function ($query) use ($collectionName) {
+            $query->where('locale', 'en')->where('name', $collectionName);
+        })->first();
     }
 
     private function nullIfBlank($value)

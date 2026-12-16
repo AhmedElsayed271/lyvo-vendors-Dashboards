@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Faker\Factory as Faker;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use App\Traits\ExportTrait;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -141,6 +142,12 @@ class UserController extends Controller
 
         if($user->isVendor())
             return redirect(route('dashboard.users.index'))->with('error', trans('admin.Vendor accounts are managed from the Vendors page.'));
+
+        // Release the unique login identifiers so they can be reused later,
+        // while keeping the soft-deleted row for the activity history.
+        $user->email = null;
+        $user->username = 'deleted-user-' . $user->id . '-' . Str::lower(Str::random(8));
+        $user->save();
 
         $user->delete();
 

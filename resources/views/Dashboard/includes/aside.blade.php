@@ -77,6 +77,28 @@
               </a>
             </li>
           @endif
+
+          @if (auth('user')->user()->has_permission('read-collections'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.collections.index')}}" class="nav-link {{request()->routeIs('dashboard.collections.*')? 'active':''}}">
+                <i class="nav-icon fas fa-layer-group"></i>
+                <p>
+                  {{ trans('admin.Collections') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
+          @if (auth('user')->user()->has_permission('read-parent-collections'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.parent-collections.index')}}" class="nav-link {{request()->routeIs('dashboard.parent-collections.*')? 'active':''}}">
+                <i class="nav-icon fas fa-sitemap"></i>
+                <p>
+                  {{ trans('admin.Parent Collections') }}
+                </p>
+              </a>
+            </li>
+          @endif
           
           @if (auth('user')->user()->has_permission('read-vendors'))
             <li class="nav-item">

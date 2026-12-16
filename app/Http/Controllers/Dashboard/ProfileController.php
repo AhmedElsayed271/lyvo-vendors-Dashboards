@@ -30,7 +30,9 @@ class ProfileController extends Controller
     public function update(edit $request){
         $user = auth('user')->user();
 
-        $this->UsersService->update($user, $request);
+        // Profile updates intentionally go through updateProfile(), which
+        // ignores any role_id sent with the request (privilege-escalation guard).
+        $this->UsersService->updateProfile($user, $request);
 
         $this->ActivityLogsService->insert([
             'subject_id'      => $user->id,

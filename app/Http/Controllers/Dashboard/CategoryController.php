@@ -3,68 +3,107 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\categories\createRequest;
+use App\Http\Requests\categories\editRequest;
 use App\Models\Category;
-use App\Models\CategoryTranslation;
-use Illuminate\Http\Request;
+use App\Services\ActivityLogsService;
 use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
-    public function index(){
-        $categories = Category::tree()->get();
+    protected $ActivityLogsService;
+
+    public function __construct(ActivityLogsService $ActivityLogsService)
+    {
+        $this->ActivityLogsService = $ActivityLogsService;
+
+        $this->middleware('permissionMiddleware:read-categories')->only('index');
+        $this->middleware('permissionMiddleware:create-categories')->only(['create', 'store']);
+        $this->middleware('permissionMiddleware:update-categories')->only(['edit', 'update']);
+        $this->middleware('permissionMiddleware:delete-categories')->only('destroy');
+    }
+
+    public function index()
+    {
+        $categories = Category::withCount('collections')->orderBy('id')->get();
+
         return view('Dashboard.categories.index')->with([
-            'categories'    => $categories,
+            'categories' => $categories,
         ]);
     }
 
-    public function create(){
-        $categories = Category::tree(0)->get();
-
-        return view('Dashboard.categories.create')->with([
-            'categories'    => $categories,
-        ]);
+    public function create()
+    {
+        return view('Dashboard.categories.create');
     }
 
-    public function store(Request $request){
-        try{
+    public function store(createRequest $request)
+    {
+        try {
             DB::beginTransaction();
-                $input = $request->only('parent_id', 'en', 'ar');
 
-                Category::create($input);
+            $category = Category::create($request->only('en', 'ar', 'status'));
+
             DB::commit();
-            return redirect(route('dashboard.categories.index'))->with('success', 'success');
-        } catch(\Exception $ex){
-            return redirect(route('dashboard.categories.index'))->with('error', 'faild');
+
+            $this->log($category->id, 'create');
+
+            return redirect(route('dashboard.categories.index'))->with('success', trans('admin.success'));
+        } catch (\Exception $ex) {
+            DB::rollBack();
+
+            return redirect(route('dashboard.categories.index'))->with('error', trans('admin.Failed'));
         }
     }
 
-    public function edit($id){
+    public function edit($id)
+    {
         $data = Category::findOrFail($id);
-        $categories = Category::tree(0)->where('id', '!=',$id)->get();
 
         return view('Dashboard.categories.edit')->with([
-            'categories'    => $categories,
-            'data'  => $data,
+            'data' => $data,
         ]);
     }
 
-    public function update(Request $request, $id){
-        $input = $request->only('parent_id', 'en', 'ar');
-        $category = Category::findOrFail($id);
-
-        try{
+    public function update(editRequest $request, $id)
+    {
+        try {
             DB::beginTransaction();
-                $category->update($input);
+
+            $category = Category::findOrFail($id);
+            $category->update($request->only('en', 'ar', 'status'));
+
             DB::commit();
-            return redirect(route('dashboard.categories.index'))->with('success', 'success');
-        } catch(\Exception $ex){
-            return redirect(route('dashboard.categories.index'))->with('error', 'faild');
+
+            $this->log($category->id, 'update');
+
+            return redirect(route('dashboard.categories.index'))->with('success', trans('admin.success'));
+        } catch (\Exception $ex) {
+            DB::rollBack();
+
+            return redirect(route('dashboard.categories.index'))->with('error', trans('admin.Failed'));
         }
     }
 
-    public function destroy($id){
+    public function destroy($id)
+    {
         $category = Category::findOrFail($id);
         $category->delete();
-        return redirect(route('dashboard.categories.index'))->with('success', 'success');
+
+        $this->log($id, 'delete');
+
+        return redirect(route('dashboard.categories.index'))->with('success', trans('admin.success'));
+    }
+
+    private function log($id, $description)
+    {
+        $this->ActivityLogsService->insert([
+            'subject_id'   => $id,
+            'subject_type' => 'App\Models\Category',
+            'description'  => $description,
+            'causer_id'    => auth('user')->user()->id,
+            'causer_type'  => 'App\Models\User',
+            'properties'   => null,
+        ]);
     }
 }

@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Vendor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -376,6 +378,138 @@ class MultivendorTest extends TestCase
         $this->assertSame('Updated Staff', $staff->fresh()->name);
     }
 
+    public function test_users_cannot_escalate_privileges_through_profile_update()
+    {
+        $this->ensurePermissions();
+
+        // A privileged-looking role a vendor tries to grant themselves.
+        $adminRole = Role::create([
+            'name'         => 'admin-role-' . uniqid(),
+            'display_name' => 'Admin Role',
+        ]);
+        $adminRole->permissions()->attach(
+            Permission::where('name', 'read-products')->first()
+        );
+
+        [$vendorUser, $vendor] = $this->makeVendor(['read-products']);
+
+        $this->actingAs($vendorUser, 'user')
+            ->post(route('dashboard.profile.update'), [
+                'username' => $vendorUser->username,
+                'name'     => 'Vendor Self Update',
+                'password' => '',
+                'role_id'  => $adminRole->id,
+                'super'    => 1,
+            ])
+            ->assertRedirect(route('dashboard.profile.edit'));
+
+        $vendorUser->refresh();
+
+        // Self-service fields still work ...
+        $this->assertSame('Vendor Self Update', $vendorUser->name);
+
+        // ... and the storefront name stays in sync with the account name.
+        $this->assertSame('Vendor Self Update', $vendor->fresh()->name);
+
+        // ... but no role was granted and the account stays a plain vendor.
+        $this->assertSame(0, $vendorUser->roles()->count());
+        $this->assertFalse((bool) $vendorUser->super);
+        $this->assertFalse($vendorUser->has_permission('read-users'));
+        $this->assertTrue($vendorUser->has_permission('read-products'));
+
+        // The same guard applies to a low-privilege staff account.
+        $staff = User::create([
+            'name'     => 'Low Privilege Staff',
+            'username' => 'staff' . uniqid(),
+            'email'    => 'staff' . uniqid() . '@test.local',
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->actingAs($staff, 'user')
+            ->post(route('dashboard.profile.update'), [
+                'username' => $staff->username,
+                'name'     => 'Staff Self Update',
+                'password' => '',
+                'role_id'  => $adminRole->id,
+            ])
+            ->assertRedirect(route('dashboard.profile.edit'));
+
+        $staff->refresh();
+
+        $this->assertSame('Staff Self Update', $staff->name);
+        $this->assertSame(0, $staff->roles()->count());
+    }
+
+    public function test_admin_can_still_assign_a_role_to_a_staff_user_from_users_module()
+    {
+        $admin = $this->makeAdmin();
+
+        $staffRole = Role::create([
+            'name'         => 'staff-role-' . uniqid(),
+            'display_name' => 'Staff Role',
+        ]);
+
+        $staff = User::create([
+            'name'     => 'Staff User',
+            'username' => 'staff' . uniqid(),
+            'email'    => 'staff' . uniqid() . '@test.local',
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.users.update', $staff->id), [
+                'username' => $staff->username,
+                'name'     => 'Updated Staff',
+                'role_id'  => $staffRole->id,
+            ])
+            ->assertRedirect(route('dashboard.users.index'));
+
+        $this->assertSame($staffRole->id, $staff->fresh()->getRoleId());
+        $this->assertSame('Updated Staff', $staff->fresh()->name);
+    }
+
+    public function test_deleting_a_staff_user_releases_its_identifiers()
+    {
+        $admin = $this->makeAdmin();
+        $suffix = uniqid();
+        $username = 'staff' . $suffix;
+
+        $staff = User::create([
+            'name'     => 'Staff To Delete',
+            'username' => $username,
+            'email'    => 'staff' . $suffix . '@test.local',
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.users.destroy', $staff->id))
+            ->assertRedirect();
+
+        $deletedStaff = User::withTrashed()->findOrFail($staff->id);
+
+        $this->assertNull($deletedStaff->email);
+        $this->assertNotNull($deletedStaff->deleted_at);
+        $this->assertNotSame($username, $deletedStaff->username);
+
+        // The released username can be used for a new staff account.
+        $role = Role::create([
+            'name'         => 'staff-role-' . uniqid(),
+            'display_name' => 'Staff Role',
+        ]);
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.users.store'), [
+                'username' => $username,
+                'name'     => 'Replacement Staff',
+                'password' => 'secret123',
+                'role_id'  => (string) $role->id,
+            ])
+            ->assertRedirect(route('dashboard.users.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertNotNull(User::where('username', $username)->first());
+    }
+
     public function test_deleting_a_vendor_releases_its_email_for_a_new_vendor()
     {
         $admin = $this->makeAdmin();
@@ -418,6 +552,106 @@ class MultivendorTest extends TestCase
 
         $this->assertNotNull($newUser);
         $this->assertNotSame($vendorUserId, $newUser->id);
+    }
+
+    public function test_multivendor_seeder_attaches_images_to_seeded_products()
+    {
+        if (!extension_loaded('gd')) {
+            $this->markTestSkipped('The GD extension is required to generate seeded product images.');
+        }
+
+        Storage::fake('public');
+        Http::fake([
+            'picsum.photos/*' => Http::response(
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+                200,
+                ['Content-Type' => 'image/png']
+            ),
+        ]);
+
+        (new \Database\Seeders\MultivendorSeeder())->run();
+
+        $products = Product::with('images')->get();
+
+        $this->assertCount(40, $products);
+
+        foreach ($products as $product) {
+            $this->assertNotEmpty($product->sku, 'Seeded product ' . $product->id . ' should have a SKU.');
+            $this->assertCount(2, $product->images, 'Product ' . $product->id . ' should have seeded images.');
+
+            $arabic = $product->translations()->where('locale', 'ar')->first();
+            $this->assertNotNull($arabic, 'Product ' . $product->id . ' should have an Arabic translation.');
+            $this->assertNotEmpty($arabic->title);
+            $this->assertSame(1, $product->images->where('is_primary', true)->count());
+            $this->assertNotEmpty($product->image);
+            $this->assertNotNull($product->getImageUrl());
+
+            $primary = $product->images->firstWhere('is_primary', true);
+            $this->assertSame($primary->path, $product->image);
+            $this->assertSame('products/' . $product->sku . '.png', $primary->path);
+            $this->assertStringContainsString('picsum.photos/seed/', (string) $primary->source_url);
+            Storage::disk('public')->assertExists($primary->path);
+
+            $info = getimagesizefromstring(Storage::disk('public')->get($primary->path));
+            $this->assertNotFalse($info);
+            $this->assertSame('image/png', $info['mime']);
+        }
+
+        // Re-running the seeder must not duplicate the images.
+        (new \Database\Seeders\MultivendorSeeder())->run();
+
+        $this->assertSame(80, Product::withCount('images')->get()->sum('images_count'));
+    }
+
+    public function test_seeder_renames_existing_seeded_images_to_the_sku()
+    {
+        Storage::fake('public');
+        Http::fake([
+            'picsum.photos/*' => Http::response(
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+                200,
+                ['Content-Type' => 'image/png']
+            ),
+        ]);
+
+        $user = User::create([
+            'name'     => 'Nour Electronics',
+            'username' => 'nour@vendor.test',
+            'email'    => 'nour@vendor.test',
+            'password' => Hash::make('password'),
+        ]);
+
+        $vendor = Vendor::create([
+            'user_id' => $user->id,
+            'name'    => 'Nour Electronics',
+            'status'  => Vendor::STATUS_ACTIVE,
+        ]);
+
+        $product = Product::create([
+            'vendor_id'   => $vendor->id,
+            'title'       => 'Nour Electronics Product 1',
+            'description' => 'Legacy seeded product',
+            'price'       => 57.5,
+            'quantity'    => 20,
+        ]);
+
+        Storage::disk('public')->put('products/Nour-Electronics-Product-1.jpg', 'legacy-image-bytes');
+        $image = $product->images()->create([
+            'path'       => 'products/Nour-Electronics-Product-1.jpg',
+            'is_primary' => true,
+            'sort_order' => 0,
+        ]);
+        $product->update(['image' => 'products/Nour-Electronics-Product-1.jpg']);
+
+        (new \Database\Seeders\MultivendorSeeder())->run();
+
+        $product->refresh();
+
+        $this->assertSame('NOUR-001', $product->sku);
+        $this->assertSame('products/NOUR-001.jpg', $image->fresh()->path);
+        $this->assertSame('products/NOUR-001.jpg', $product->image);
+        Storage::disk('public')->assertExists('products/NOUR-001.jpg');
+        Storage::disk('public')->assertMissing('products/Nour-Electronics-Product-1.jpg');
     }
 
     public function test_suspended_vendor_is_blocked_after_login()

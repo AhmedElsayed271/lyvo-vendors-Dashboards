@@ -18,5 +18,6 @@ class DatabaseSeeder extends Seeder
        $this->call(userSeeder::class);
        $this->call(settingsSeeder::class);
        $this->call(MultivendorSeeder::class);
+       $this->call(TaxonomySeeder::class);
     }
 }

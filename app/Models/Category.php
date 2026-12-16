@@ -2,38 +2,44 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Astrotomic\Translatable\Contracts\Translatable as TranslatableContract;
 use Astrotomic\Translatable\Translatable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
-use Staudenmeir\LaravelAdjacencyList\Eloquent\HasRecursiveRelationships;
+
 class Category extends Model implements TranslatableContract
 {
     use HasFactory, Translatable, SoftDeletes;
-    use HasRecursiveRelationships;
+
     protected $table = 'categories';
+
     public $translatedAttributes = ['name'];
+
     protected $guarded = [];
 
-    public function getParentKeyName()
+    //relations
+    public function collections()
     {
-        return 'parent_id';
+        return $this->hasMany(Collection::class);
     }
 
-    public function getLocalKeyName()
+    //scopes
+    public function scopeActive($query)
     {
-        return 'id';
+        return $query->where('status', 1);
     }
 
-    public function getPath(){
-        $cats = $this->ancestors()->orderBy('depth', 'ASC')->get();
-        $path = '';
-        foreach($cats as $cat){
-            $path .= '/' . $cat->translate(LaravelLocalization::getCurrentLocale())->name;
-        }
+    //helpers
+    public function statusBadge()
+    {
+        return $this->status
+            ? '<span class="badge badge-success">' . trans('admin.Active') . '</span>'
+            : '<span class="badge badge-danger">' . trans('admin.Inactive') . '</span>';
+    }
 
-        return $path;
+    public function getPath()
+    {
+        return $this->translate(app()->getLocale())->name ?? $this->name;
     }
 }
