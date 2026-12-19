@@ -719,10 +719,24 @@ class ProductImportTest extends TestCase
     {
         $admin = $this->makeAdmin();
 
-        $this->actingAs($admin, 'user')
-            ->get(route('dashboard.products.import.template'))
-            ->assertOk()
-            ->assertDownload('products_import_template.csv');
+        $response = $this->actingAs($admin, 'user')
+            ->get(route('dashboard.products.import.template'));
+
+        $response->assertOk()
+            ->assertDownload('products_import_template.xlsx');
+
+        $tmp = tempnam(sys_get_temp_dir(), 'tpl_');
+        file_put_contents($tmp, $response->getContent());
+
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmp) === true);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($tmp);
+
+        foreach (\App\Services\ProductImportService::TEMPLATE_HEADERS as $header) {
+            $this->assertStringContainsString($header, $sheet);
+        }
     }
 
     public function test_import_page_is_available_for_admins()

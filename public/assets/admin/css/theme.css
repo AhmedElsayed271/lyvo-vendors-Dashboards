@@ -149,6 +149,26 @@ button { font-family: inherit; }
   .col-lg-11 { flex: 0 0 91.6667%; max-width: 91.6667%; }
   .col-lg-12 { flex: 0 0 100%;     max-width: 100%; }
 }
+@media (min-width: 1200px) {
+  .col-xl-1  { flex: 0 0 8.3333%;  max-width: 8.3333%; }
+  .col-xl-2  { flex: 0 0 16.6667%; max-width: 16.6667%; }
+  .col-xl-3  { flex: 0 0 25%;      max-width: 25%; }
+  .col-xl-4  { flex: 0 0 33.3333%; max-width: 33.3333%; }
+  .col-xl-5  { flex: 0 0 41.6667%; max-width: 41.6667%; }
+  .col-xl-6  { flex: 0 0 50%;      max-width: 50%; }
+  .col-xl-7  { flex: 0 0 58.3333%; max-width: 58.3333%; }
+  .col-xl-8  { flex: 0 0 66.6667%; max-width: 66.6667%; }
+  .col-xl-9  { flex: 0 0 75%;      max-width: 75%; }
+  .col-xl-10 { flex: 0 0 83.3333%; max-width: 83.3333%; }
+  .col-xl-11 { flex: 0 0 91.6667%; max-width: 91.6667%; }
+  .col-xl-12 { flex: 0 0 100%;     max-width: 100%; }
+}
+
+/* Responsive float utilities: only active from their breakpoint up */
+@media (min-width: 576px)  { .float-sm-right { float: inline-end !important; } }
+@media (min-width: 768px)  { .float-md-right { float: inline-end !important; } }
+@media (min-width: 992px)  { .float-lg-right { float: inline-end !important; } }
+@media (min-width: 1200px) { .float-xl-right { float: inline-end !important; } }
 
 /* ---------- utilities ---------- */
 
@@ -161,7 +181,8 @@ button { font-family: inherit; }
 .align-items-center { align-items: center !important; }
 .float-left { float: inline-start !important; }
 .float-right { float: inline-end !important; }
-.float-sm-right { float: inline-end !important; }
+/* float-sm-right (and the md/lg/xl variants) only apply from their
+   breakpoint up, matching Bootstrap's responsive float utilities. */
 .w-100 { width: 100% !important; }
 .text-center { text-align: center !important; }
 .text-left { text-align: start !important; }
@@ -448,7 +469,7 @@ input[type="file"].form-control { padding: .45rem .7rem; }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1.1rem 1.25rem; border-bottom: 1px solid var(--color-border); }
 .modal-title { margin: 0; font-size: 1.05rem; font-weight: 700; }
 .modal-body { padding: 1.25rem; }
-.modal-footer { display: flex; justify-content: space-between; gap: .5rem; padding: 1rem 1.25rem; border-top: 1px solid var(--color-border); }
+.modal-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: 1rem 1.25rem; border-top: 1px solid var(--color-border); }
 body.modal-open { overflow: hidden; }
 
 /* delete-confirmation popup content */
@@ -470,7 +491,7 @@ body.modal-open { overflow: hidden; }
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
 }
-.card-header { display: flex; align-items: center; justify-content: space-between; background: transparent; border-bottom: 1px solid var(--color-border); padding: 1rem 1.25rem; font-weight: 600; }
+.card-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; background: transparent; border-bottom: 1px solid var(--color-border); padding: 1rem 1.25rem; font-weight: 600; }
 .card-title { margin: 0; font-size: 1rem; font-weight: 600; }
 .card-tools { display: flex; align-items: center; gap: .25rem; }
 .card-body { padding: 1.25rem; }
@@ -805,6 +826,13 @@ body.sidebar-collapse .main-sidebar .nav-treeview { display: none !important; }
   [dir="rtl"] .main-sidebar { transform: translateX(100%); }
   body.sidebar-open .main-sidebar { transform: translateX(0); }
   .content-wrapper, .main-footer, .main-header.navbar { inset-inline-start: 0; margin-inline-start: 0 !important; }
+  /* When the off-canvas sidebar is open on mobile, shift the content
+     and top navbar right so they don't slide under the sidebar. */
+  body.sidebar-open .content-wrapper,
+  body.sidebar-open .main-footer {
+    margin-inline-start: var(--sidebar-w) !important;
+  }
+  body.sidebar-open .main-header.navbar { inset-inline-start: var(--sidebar-w); }
   .sidebar-backdrop { position: fixed; inset: 0; background: rgba(15, 18, 26, .45); z-index: 1035; opacity: 0; pointer-events: none; transition: opacity var(--transition); }
   body.sidebar-open .sidebar-backdrop { opacity: 1; pointer-events: auto; }
 }
@@ -862,7 +890,9 @@ body.login-page::before {
 }
 .login-input .form-control {
   padding-inline-start: 2.6rem;
-  padding-inline-end: 2.6rem;
+  /* extra right padding so typed text never runs under the show/hide
+     toggle (which sits ~0.6rem from the inline end) */
+  padding-inline-end: 3rem;
   height: 46px;
   border-radius: 10px;
   background: #f9fafb;
@@ -874,6 +904,17 @@ body.login-page::before {
   padding: .4rem .5rem;
 }
 .login-input-toggle:hover { color: var(--color-text-muted); }
+
+/* Wrapper for password inputs that render the show/hide toggle
+   outside the login page (users/vendors/profile forms). */
+.password-input { position: relative; }
+.password-input .form-control { padding-inline-end: 2.75rem; }
+.password-input-toggle {
+  position: absolute; inset-inline-end: .6rem;
+  background: none; border: none; color: #9aa1af; cursor: pointer;
+  padding: .4rem .5rem;
+}
+.password-input-toggle:hover { color: var(--color-text-muted); }
 
 .login-submit { height: 46px; border-radius: 10px; font-weight: 600; margin-top: .35rem; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-dark)); border: none; }
 .login-submit:hover { background: linear-gradient(135deg, var(--color-primary-dark), var(--color-primary-dark)); }
@@ -1086,4 +1127,49 @@ body.login-page::before {
 
 .notification-pagination .pagination {
   margin: 0;
+}
+
+/* ---------- responsive table wrapper ---------- */
+
+.table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-responsive > .table { min-width: max-content; }
+
+/* Form rows with several inputs/buttons (e.g. product video rows)
+   should wrap instead of overflowing on narrow screens. */
+.video-row { flex-wrap: wrap; }
+.video-row > .form-control { flex: 1 1 auto; min-width: 0; }
+.video-row > .btn { flex-shrink: 0; }
+
+/* Responsive iframe embeds (YouTube/Vimeo videos on the product page). */
+.embed-responsive { position: relative; width: 100%; padding-bottom: 56.25%; height: 0; overflow: hidden; }
+.embed-responsive-item { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; border: 0; }
+
+/* ---------- responsive adjustments ---------- */
+
+/* On tablets and phones, stack card headers so their buttons (Add,
+   Import, Upload, Export, ...) become full-width rows instead of
+   squeezing/overflowing next to each other. */
+@media (max-width: 991.98px) {
+  .card-header { flex-direction: column; align-items: stretch; }
+  .card-header > * { width: 100%; }
+}
+
+@media (max-width: 575.98px) {
+  /* Card headers are already stacked by the 991.98px rule above. */
+
+  /* Top navbar: allow wrapping and hide the user name so the
+     language/notification toggles stay reachable on small screens. */
+  .main-header.navbar { flex-wrap: wrap; height: auto; min-height: var(--header-h); padding: .5rem 1rem; }
+  .navbar-user-name { display: none; }
+  .navbar-lang-code { display: none; }
+}
+
+/* ---------- login page responsive ---------- */
+
+@media (max-width: 575.98px) {
+  body.login-page { padding: 1rem; }
+  .login-box { max-width: 100%; }
+  .login-card-body { padding: 1.5rem 1.25rem; }
+  .login-input-toggle { padding: .3rem .4rem; }
+  .login-submit { height: 44px; }
 }

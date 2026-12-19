@@ -88,6 +88,18 @@
     .product-actions .btn {
         margin-left: 4px;
     }
+    /* Let the price and the action buttons wrap instead of overflowing
+       on narrow (mobile) screens. */
+    @media (max-width: 575.98px) {
+        .product-card .d-flex.justify-content-between {
+            flex-wrap: wrap;
+            row-gap: .5rem;
+        }
+        .product-actions {
+            justify-content: flex-end;
+            margin-top: .5rem;
+        }
+    }
 </style>
 @endsection
 

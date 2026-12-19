@@ -106,6 +106,11 @@ Route::group(
                     Route::get('/', [VendorController::class, 'index'])->name('index');
                     Route::get('/create', [VendorController::class, 'create'])->name('create');
                     Route::post('/create', [VendorController::class, 'store'])->name('store');
+                    Route::get('/import', [VendorController::class, 'importView'])->name('import');
+                    Route::post('/import/preview', [VendorController::class, 'importPreview'])->name('import.preview');
+                    Route::post('/import', [VendorController::class, 'import'])->name('import.store');
+                    Route::get('/import/template', [VendorController::class, 'importTemplate'])->name('import.template');
+                    Route::get('/export', [VendorController::class, 'export'])->name('export');
                     Route::get('{id}/edit', [VendorController::class, 'edit'])->name('edit');
                     Route::post('{id}/edit', [VendorController::class, 'update'])->name('update');
                     Route::get('{id}/destroy', [VendorController::class, 'destroy'])->name('destroy');

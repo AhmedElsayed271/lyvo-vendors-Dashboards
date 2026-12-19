@@ -7,6 +7,16 @@
         <div class="col-lg-6">
             @include('components.form.input', [
                 'class' => 'form-control',
+                'name' => "code",
+                'value' => isset($data) ? $data->code : trans('admin.Auto generated'),
+                'label' => trans('admin.Code'),
+                'attribute' => 'readonly',
+            ])
+        </div>
+
+        <div class="col-lg-6">
+            @include('components.form.input', [
+                'class' => 'form-control',
                 'attribute' => 'required',
                 'name' => "name",
                 'value' => isset($data) ? $data->name : old('name'),

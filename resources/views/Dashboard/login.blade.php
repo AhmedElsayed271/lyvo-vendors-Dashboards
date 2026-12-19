@@ -50,7 +50,7 @@
             <div class="login-input">
               <i class="fas fa-lock"></i>
               <input type="password" class="form-control" placeholder="••••••••" name="password" id="loginPassword" autocomplete="current-password" required>
-              <button type="button" class="login-input-toggle" id="toggleLoginPassword" aria-label="Show password">
+              <button type="button" class="login-input-toggle" id="toggleLoginPassword" aria-label="{{ trans('admin.Show password') }}" title="{{ trans('admin.Show password') }}">
                 <i class="fas fa-eye"></i>
               </button>
             </div>
@@ -71,6 +71,9 @@
   <!-- jQuery -->
   <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
   <script>
+    var showPasswordLabel = @json(trans('admin.Show password'));
+    var hidePasswordLabel = @json(trans('admin.Hide password'));
+
     document.getElementById('toggleLoginPassword').addEventListener('click', function () {
       var input = document.getElementById('loginPassword');
       var icon = this.querySelector('i');
@@ -78,6 +81,9 @@
       input.type = isHidden ? 'text' : 'password';
       icon.classList.toggle('fa-eye', !isHidden);
       icon.classList.toggle('fa-eye-slash', isHidden);
+      var label = input.type === 'password' ? showPasswordLabel : hidePasswordLabel;
+      this.setAttribute('aria-label', label);
+      this.setAttribute('title', label);
     });
   </script>
 </body>

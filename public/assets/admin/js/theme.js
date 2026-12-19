@@ -241,5 +241,27 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { closeAllDropdowns(); closeAnyOpenModal(); }
     });
+
+    /* ---------------- password show/hide toggles ----------------
+       Buttons rendered with data-password-toggle (e.g. the password
+       inputs built by components/form/input). */
+    document.addEventListener('click', function (e) {
+      var toggle = e.target && e.target.closest ? e.target.closest('[data-password-toggle]') : null;
+
+      if (!toggle) return;
+
+      var input = document.querySelector('input[name="' + toggle.getAttribute('data-password-toggle') + '"]');
+
+      if (!input || input.type !== 'password') return;
+
+      var icon = toggle.querySelector('i');
+      var isHidden = input.type === 'password';
+      input.type = isHidden ? 'text' : 'password';
+      icon.classList.toggle('fa-eye', !isHidden);
+      icon.classList.toggle('fa-eye-slash', isHidden);
+      var label = input.type === 'password' ? toggle.getAttribute('data-show-label') : toggle.getAttribute('data-hide-label');
+      toggle.setAttribute('aria-label', label);
+      toggle.setAttribute('title', label);
+    });
   });
 })();

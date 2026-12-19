@@ -15,6 +15,7 @@ use App\Services\ProductImageNaming;
 use App\Services\ProductImageRenamer;
 use App\Services\ProductImageUploadService;
 use App\Services\ProductImportService;
+use App\Services\SimpleXlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -182,21 +183,15 @@ class ProductController extends Controller
 
     public function importTemplate()
     {
-        $headers = ['sku', 'title', 'title_ar', 'description', 'description_ar', 'price', 'quantity', 'image_url', 'status'];
-        $sample  = ['SKU-1001', 'Sample product', 'منتج تجريبي', 'Product description', 'وصف المنتج', '99.99', '10', '', '1'];
+        $content = SimpleXlsx::build('Sheet1', [
+            ProductImportService::TEMPLATE_HEADERS,
+            ProductImportService::TEMPLATE_SAMPLE,
+        ]);
 
-        return response()->streamDownload(function () use ($headers, $sample) {
-            $handle = fopen('php://output', 'w');
-
-            // UTF-8 BOM so Excel opens Arabic content correctly.
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, $headers);
-            fputcsv($handle, $sample);
-
-            fclose($handle);
-        }, 'products_import_template.csv', [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+        return response($content, 200, [
+            'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="products_import_template.xlsx"',
+            'Content-Length'      => strlen($content),
         ]);
     }
 

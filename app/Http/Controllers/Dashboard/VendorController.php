@@ -7,6 +7,8 @@ use App\Http\Requests\vendors\createRequest;
 use App\Http\Requests\vendors\editRequest;
 use App\Models\Vendor;
 use App\Services\ActivityLogsService;
+use App\Services\SimpleXlsx;
+use App\Services\VendorImportService;
 use App\Services\VendorsService;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
@@ -15,14 +17,16 @@ class VendorController extends Controller
 {
     protected $VendorsService;
     protected $ActivityLogsService;
+    protected $VendorImportService;
 
-    public function __construct(VendorsService $VendorsService, ActivityLogsService $ActivityLogsService)
+    public function __construct(VendorsService $VendorsService, ActivityLogsService $ActivityLogsService, VendorImportService $VendorImportService)
     {
         $this->VendorsService = $VendorsService;
         $this->ActivityLogsService = $ActivityLogsService;
+        $this->VendorImportService = $VendorImportService;
 
-        $this->middleware('permissionMiddleware:read-vendors')->only('index');
-        $this->middleware('permissionMiddleware:create-vendors')->only(['create', 'store']);
+        $this->middleware('permissionMiddleware:read-vendors')->only(['index', 'export']);
+        $this->middleware('permissionMiddleware:create-vendors')->only(['create', 'store', 'importView', 'importPreview', 'import', 'importTemplate']);
         $this->middleware('permissionMiddleware:update-vendors')->only(['edit', 'update']);
         $this->middleware('permissionMiddleware:delete-vendors')->only('destroy');
     }
@@ -31,6 +35,10 @@ class VendorController extends Controller
     {
         if ($request->ajax()) {
             $data = Vendor::withCount('products');
+
+            if ($request->code) {
+                $data->where('code', 'like', '%' . $request->code . '%');
+            }
 
             if ($request->name) {
                 $data->where('name', 'like', '%' . $request->name . '%');
@@ -75,6 +83,86 @@ class VendorController extends Controller
         }
 
         return view('Dashboard.vendors.index');
+    }
+
+    public function importView()
+    {
+        return view('Dashboard.vendors.import');
+    }
+
+    public function importPreview(Request $request)
+    {
+        $request->validate([
+            'rows' => 'required|array|min:1|max:' . VendorImportService::MAX_ROWS,
+        ]);
+
+        $user = auth('user')->user();
+
+        $result = $this->VendorImportService->preview(
+            (array) $request->input('rows', []),
+            $user
+        );
+
+        return response()->json(array_merge(['status' => 'success'], $result));
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'rows' => 'required|array|min:1|max:' . VendorImportService::MAX_ROWS,
+        ]);
+
+        $user = auth('user')->user();
+
+        $result = $this->VendorImportService->import(
+            (array) $request->input('rows', []),
+            $user
+        );
+
+        return response()->json(array_merge(['status' => 'success'], $result));
+    }
+
+    public function importTemplate()
+    {
+        $headers = ['vendorid', 'vendorname', 'phone', 'email', 'address', 'Is_visible', 'Is_in_filter', 'timestamp'];
+        $sample = ['1', 'Sample vendor', '01000000000', 'vendor@example.com', 'Vendor address', '1', '1', ''];
+
+        $content = SimpleXlsx::build('Worksheet', [$headers, $sample]);
+
+        return response($content, 200, [
+            'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="vendors_import_template.xlsx"',
+            'Content-Length'      => strlen($content),
+        ]);
+    }
+
+    public function export()
+    {
+        $headers = ['vendorid', 'vendorname', 'phone', 'email', 'address', 'Is_visible', 'Is_in_filter', 'timestamp'];
+        $rows = [$headers];
+
+        foreach (Vendor::with('user')->orderBy('id')->get() as $vendor) {
+            $login = $vendor->user;
+
+            $rows[] = [
+                $vendor->code ?: $vendor->id,
+                $vendor->name,
+                $vendor->phone,
+                $login ? ($login->email ?: $login->username) : '',
+                $vendor->description,
+                $vendor->isActive() ? '1' : '0',
+                '1',
+                $vendor->created_at ? $vendor->created_at->format('Y-m-d H:i:s') : '',
+            ];
+        }
+
+        $content = SimpleXlsx::build('Worksheet', $rows);
+
+        return response($content, 200, [
+            'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="vendors_export.xlsx"',
+            'Content-Length'      => strlen($content),
+        ]);
     }
 
     public function create()

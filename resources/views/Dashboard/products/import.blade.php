@@ -85,6 +85,7 @@
                                     <li>{{ trans('admin.Required columns: sku, title and price. Optional: description, quantity, image_url.') }}</li>
                                     <li>{{ trans('admin.Arabic title and description are optional: title_ar and description_ar.') }}</li>
                                     <li>{{ trans('admin.Source export columns are also supported: name_en, description_en, MainImageLink, productavail, collectionname and refcollectionid.') }}</li>
+                                    <li>{{ trans('admin.The template matches the template_lyvo sheet columns.') }}</li>
                                     <li>{{ trans('admin.SKU must be unique per vendor and is used to match uploaded images.') }}</li>
                                     <li>{{ trans('admin.Existing products with the same SKU for the selected vendor will be updated.') }}</li>
                                     <li>{{ trans('admin.Images are imported from image_url when provided.') }}</li>

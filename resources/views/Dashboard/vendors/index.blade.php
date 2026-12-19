@@ -29,9 +29,11 @@
           <div class="card-header">
             @if (auth('user')->user()->has_permission('create-vendors'))
               <a href="{{route('dashboard.vendors.create')}}" type="button" class="btn btn-info">{{ trans('admin.Add') }}</a>
+              <a href="{{route('dashboard.vendors.import')}}" type="button" class="btn btn-primary"><i class="fas fa-file-import"></i> {{ trans('admin.Import Vendors') }}</a>
             @else
               <a href="#" type="button" class="btn btn-info disabled">{{ trans('admin.Add') }}</a>
             @endif
+            <a href="{{route('dashboard.vendors.export')}}" type="button" class="btn btn-success"><i class="fas fa-file-export"></i> {{ trans('admin.Export Vendors') }}</a>
           </div>
           <!-- /.card-header -->
           <div class="card-body">
@@ -39,6 +41,7 @@
               <thead>
               <tr>
                 <th>#</th>
+                <th>{{ trans('admin.Code') }}</th>
                 <th>{{ trans('admin.Name') }}</th>
                 <th>{{ trans('admin.Phone') }}</th>
                 <th>{{ trans('admin.Status') }}</th>
@@ -66,6 +69,7 @@
         ajax: {
           "url": "{{ route('dashboard.vendors.index') }}",
           "data": function ( d ) {
+            d.code = $('#code').val();
             d.name = $('#name').val();
             d.phone = $('#phone').val();
             d.status = $('#status').val();
@@ -73,6 +77,7 @@
         },
         columns: [
             {data: 'id', name: 'id'},
+            {data: 'code', name: 'code'},
             {data: 'name', name: 'name'},
             {data: 'phone', name: 'phone'},
             {data: 'status', name: 'status', orderable: false, searchable: false},
@@ -91,7 +96,7 @@
                 ],
     });
 
-  $(document).on('change keyup', '#name, #phone, #status', function() {
+  $(document).on('change keyup', '#code, #name, #phone, #status', function() {
     table.ajax.reload();
   });
 </script>

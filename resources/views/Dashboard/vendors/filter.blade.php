@@ -12,7 +12,16 @@
         <!-- /.card-header -->
         <div class="card-body">
           <div class="row">
-            <div class="col-lg-4">
+            <div class="col-lg-3">
+              @include('components.form.input', [
+                  'class' => 'form-control',
+                  'name' => 'code',
+                  'value' => request('code'),
+                  'label' => trans('admin.Code'),
+              ])
+            </div>
+
+            <div class="col-lg-3">
               @include('components.form.input', [
                   'class' => 'form-control',
                   'name' => 'name',
@@ -21,7 +30,7 @@
               ])
             </div>
 
-            <div class="col-lg-4">
+            <div class="col-lg-3">
               @include('components.form.input', [
                   'class' => 'form-control',
                   'name' => 'phone',
@@ -30,7 +39,7 @@
               ])
             </div>
 
-            <div class="col-lg-4">
+            <div class="col-lg-3">
               <div class="form-group">
                 <label>{{ trans('admin.Status') }}</label>
                 <select class="form-control" name="status" id="status" style="width: 100%;">

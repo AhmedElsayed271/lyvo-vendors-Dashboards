@@ -16,6 +16,31 @@ class Vendor extends Model
     public const STATUS_ACTIVE = 'active';
     public const STATUS_SUSPENDED = 'suspended';
 
+    public const CODE_START = 1001;
+
+    protected static function booted()
+    {
+        static::creating(function (Vendor $vendor) {
+            if (empty($vendor->code)) {
+                $vendor->code = static::nextCode();
+            }
+        });
+    }
+
+    /**
+     * Next sequential vendor code, starting at 1001.
+     */
+    public static function nextCode()
+    {
+        $max = static::whereNotNull('code')
+            ->pluck('code')
+            ->reduce(function ($carry, $code) {
+                return is_numeric($code) ? max($carry, (int) $code) : $carry;
+            }, self::CODE_START - 1);
+
+        return (string) ($max + 1);
+    }
+
     public static function statuses(){
         return [
             self::STATUS_ACTIVE    => 'active',

@@ -80,6 +80,7 @@
 
                           <div class="col-lg-6">
                             @include('components.form.input', [
+                                'type' => 'password',
                                 'class' => 'form-control',
                                 'name' => "password",
                                 'label' => trans('admin.Password'),

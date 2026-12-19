@@ -21,6 +21,40 @@ class ProductImportService
     public const MAX_ROWS = 5000;
 
     /**
+     * Column headers matching the template_lyvo sheet format.
+     */
+    public const TEMPLATE_HEADERS = [
+        'productid', 'sku', 'name_en', 'name_ar', 'name_chin',
+        'description_en', 'description_ar', 'description_chin',
+        'short_description_en', 'short_description_ar',
+        'productavail', 'quantity', 'price', 'sale_price', 'has_sale',
+        'measurement_unit', 'minimumproductquant', 'maximumproductquant',
+        'maximumproductquantityperday', 'orderedquantity', 'productcashbackvalue',
+        'productindex', 'deliverydatetext', 'quantavailtype', 'productshippingfees',
+        'cost_price', 'vendorname', 'vendorphone', 'vendorproviderid',
+        'productcanrate', 'isrequiredsubscription', 'is_unify_variants_quantity',
+        'prodaffpercentprofit', 'lastquantityadded', 'tags',
+        'refcollectionid', 'collectionname', 'MainImageLink', 'productsitelink',
+    ];
+
+    /**
+     * Sample row values matching TEMPLATE_HEADERS order.
+     */
+    public const TEMPLATE_SAMPLE = [
+        '1001', 'SKU-1001', 'Sample product', 'منتج تجريبي', '',
+        'Product description', 'وصف المنتج', '',
+        'Short description', 'وصف مختصر',
+        'Active', '10', '99.99', '0.00', '0',
+        '', '0', '30',
+        '10000', '0', '0',
+        '0', '', 'limit', '',
+        '', '', '', '',
+        '', '', '',
+        '', '', '',
+        '12', 'Home Decor', '', 'https://example.com/product/1001',
+    ];
+
+    /**
      * Maximum image size in bytes (4 MB) to match the manual upload rule.
      */
     private const MAX_IMAGE_BYTES = 4096 * 1024;
