@@ -151,7 +151,7 @@
                         @foreach ($products as $product)
                             @php
                                 $productTitle = $product->localizedTitle();
-                                $productDescription = $product->localizedDescription();
+                                $productDescription = \App\Support\HtmlSanitizer::plainText($product->localizedDescription());
                             @endphp
                             <div class="col-xl-3 col-lg-4 col-md-6 col-sm-6 mb-4">
                                 <div class="product-card">

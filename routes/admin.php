@@ -4,6 +4,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Dashboard\AuthenticationController;
 use App\Http\Controllers\Dashboard\CategoryController;
 use App\Http\Controllers\Dashboard\CollectionController;
+use App\Http\Controllers\Dashboard\ExternalSyncController;
 use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\ParentCollectionController;
 use App\Http\Controllers\Dashboard\NotificationController;
@@ -102,6 +103,13 @@ Route::group(
                     Route::get('{id}/destroy', [ParentCollectionController::class, 'destroy'])->name('destroy');
                 });
 
+                Route::group(['prefix' => 'sync', 'as' => 'sync.'], function () {
+                    Route::get('/', [ExternalSyncController::class, 'index'])->name('index');
+                    Route::post('/vendors/preview', [ExternalSyncController::class, 'vendorPreview'])->name('vendors.preview');
+                    Route::post('/vendors/import', [ExternalSyncController::class, 'vendorImport'])->name('vendors.import');
+                    Route::post('/products/start', [ExternalSyncController::class, 'productsStart'])->name('products.start');
+                });
+
                 Route::group(['prefix' => 'vendors', 'as'=>'vendors.'],function(){
                     Route::get('/', [VendorController::class, 'index'])->name('index');
                     Route::get('/create', [VendorController::class, 'create'])->name('create');
@@ -121,6 +129,8 @@ Route::group(
                     Route::get('/create', [ProductController::class, 'create'])->name('create');
                     Route::post('/create', [ProductController::class, 'store'])->name('store');
                     Route::get('/import', [ProductController::class, 'importView'])->name('import');
+                    Route::post('/import/start', [ProductController::class, 'importStart'])->name('import.start');
+                    Route::get('/import/{id}/progress', [ProductController::class, 'importProgress'])->name('import.progress');
                     Route::post('/import', [ProductController::class, 'import'])->name('import.store');
                     Route::get('/import/template', [ProductController::class, 'importTemplate'])->name('import.template');
                     Route::get('/images', [ProductController::class, 'imageUploadView'])->name('images');

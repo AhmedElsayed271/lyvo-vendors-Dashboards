@@ -56,6 +56,44 @@ class VendorImportService
     }
 
     /**
+     * Strict validation for the external vendors sync.
+     *
+     * The external sync aborts the whole operation when any vendor has an
+     * invalid or missing email (the old manual import keeps its lenient
+     * username fallback). Returns errors keyed by "rows.{index}".
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function validateExternalRows(array $rows)
+    {
+        $errors = [];
+
+        foreach (array_values($rows) as $index => $row) {
+            $rowNumber = $index + 2;
+
+            if (!is_array($row)) {
+                $errors['rows.' . $index][] = trans('admin.Invalid row data') . ' (' . trans('admin.Row') . ' ' . $rowNumber . ')';
+                continue;
+            }
+
+            $data = $this->normalizeRow($row);
+            $name = trim((string) ($data['name'] ?? ''));
+            $rawEmail = trim((string) ($data['email'] ?? ''));
+            $emailInfo = $this->normalizeEmail($rawEmail);
+
+            if (!$emailInfo['valid']) {
+                $errors['rows.' . $index][] = trans('admin.Invalid vendor email on row :row (:name): :email', [
+                    'row'   => $rowNumber,
+                    'name'  => $name !== '' ? $name : '-',
+                    'email' => $rawEmail !== '' ? $rawEmail : '-',
+                ]);
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * Import vendors, updating existing ones matched by email/username.
      */
     public function import(array $rows, User $user)
@@ -118,6 +156,7 @@ class VendorImportService
                 'phone'    => '',
                 'email'    => '',
                 'username' => '',
+                'external_id' => '',
                 'status'   => Vendor::STATUS_ACTIVE,
                 'action'   => 'error',
                 'message'  => '',
@@ -137,11 +176,12 @@ class VendorImportService
         $data = $this->normalizeRow($row);
 
         $validator = Validator::make($data, [
-            'name'      => 'required|string|max:255',
-            'phone'     => 'nullable|string|max:50',
-            'email'     => 'nullable|string|max:255',
-            'address'   => 'nullable|string',
-            'is_visible'=> 'nullable|string',
+            'source_id'  => 'nullable|string|max:100',
+            'name'       => 'required|string|max:255',
+            'phone'      => 'nullable|string|max:50',
+            'email'      => 'nullable|string|max:255',
+            'address'    => 'nullable|string',
+            'is_visible' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -153,6 +193,7 @@ class VendorImportService
         }
 
         $clean = $validator->validated();
+        $externalId = $clean['source_id'] ?? null;
         $emailInfo = $this->normalizeEmail($clean['email'] ?? '');
         $username = $emailInfo['username'];
         $email = $emailInfo['email'];
@@ -162,6 +203,7 @@ class VendorImportService
         $output['row']['phone'] = $clean['phone'] ?? '';
         $output['row']['email'] = $email ?: ($emailInfo['raw_username'] ?? '');
         $output['row']['username'] = $username;
+        $output['row']['external_id'] = (string) ($externalId ?? '');
         $output['row']['status'] = $status;
 
         if (!$emailInfo['valid']) {
@@ -170,10 +212,14 @@ class VendorImportService
 
         $lookupKey = $username !== '' ? mb_strtolower($username, 'UTF-8') : '';
 
-        // Match an existing vendor account by email or username.
+        // Match the external vendor id first, then fall back to email/username.
         $matchedUserId = null;
+        $matchedByExternalId = false;
 
-        if ($email !== null && isset($state['vendorUsersByEmail'][$email])) {
+        if ($externalId !== null && isset($state['vendorUsersByExternalId'][$externalId])) {
+            $matchedUserId = $state['vendorUsersByExternalId'][$externalId];
+            $matchedByExternalId = true;
+        } elseif ($email !== null && isset($state['vendorUsersByEmail'][$email])) {
             $matchedUserId = $state['vendorUsersByEmail'][$email];
         } elseif ($lookupKey !== '' && isset($state['vendorUsersByUsername'][$lookupKey])) {
             $matchedUserId = $state['vendorUsersByUsername'][$lookupKey];
@@ -184,9 +230,34 @@ class VendorImportService
             $matchedUserId = $state['batchVendors'][$lookupKey];
         }
 
+        // Same-file duplicate by external id with a different email.
+        if (!$matchedUserId && $externalId !== null && isset($state['batchExternalIds'][$externalId])) {
+            $matchedUserId = $state['batchExternalIds'][$externalId];
+        }
+
+        // A vendor matched by email/username must not switch to a different external id.
+        if ($matchedUserId && !$matchedByExternalId && $externalId !== null) {
+            $matchedVendor = $state['users'][$matchedUserId]['vendor'] ?? null;
+
+            if ($matchedVendor && !empty($matchedVendor->external_id) && (string) $matchedVendor->external_id !== (string) $externalId) {
+                $output['error'] = trans('admin.External ID is already linked to another vendor.');
+                $output['row']['message'] = $output['error'];
+
+                return $output;
+            }
+        }
+
         if ($dryRun && $lookupKey !== '' && isset($state['batchPreview'][$lookupKey])) {
             $output['row']['action'] = 'update';
             $output['row']['code'] = $state['batchPreview'][$lookupKey];
+            $output['row']['message'] = $output['warning'] ?: '';
+
+            return $output;
+        }
+
+        if ($dryRun && $externalId !== null && isset($state['batchPreviewExternal'][$externalId])) {
+            $output['row']['action'] = 'update';
+            $output['row']['code'] = $state['batchPreviewExternal'][$externalId];
             $output['row']['message'] = $output['warning'] ?: '';
 
             return $output;
@@ -213,12 +284,13 @@ class VendorImportService
             }
 
             try {
-                $vendor = DB::transaction(function () use ($existingUser, $existingVendor, $clean, $email, $status) {
+                $vendor = DB::transaction(function () use ($existingUser, $existingVendor, $clean, $email, $status, $externalId) {
                     $vendor = $existingVendor;
 
                     if (!$vendor) {
                         $vendor = Vendor::create([
                             'user_id'     => $existingUser->id,
+                            'external_id' => $externalId,
                             'name'        => $clean['name'],
                             'phone'       => $clean['phone'] ?? null,
                             'description' => $clean['address'] ?? null,
@@ -227,6 +299,10 @@ class VendorImportService
                     } else {
                         if (empty($vendor->code)) {
                             $vendor->code = Vendor::nextCode();
+                        }
+
+                        if ($externalId !== null) {
+                            $vendor->external_id = $externalId;
                         }
 
                         $vendor->name = $clean['name'];
@@ -255,6 +331,10 @@ class VendorImportService
                 $state['users'][$matchedUserId]['user'] = $existingUser;
                 if ($lookupKey !== '') {
                     $state['batchVendors'][$lookupKey] = $matchedUserId;
+                }
+                if (!empty($vendor->external_id)) {
+                    $state['vendorUsersByExternalId'][(string) $vendor->external_id] = $matchedUserId;
+                    $state['batchExternalIds'][(string) $vendor->external_id] = $matchedUserId;
                 }
 
                 $this->log($vendor->id, 'update', $user->id);
@@ -301,13 +381,17 @@ class VendorImportService
             // Reserve within preview so duplicate rows in the same file are detected.
             $state['batchPreview'][$lookupKey] = $code;
 
+            if ($externalId !== null) {
+                $state['batchPreviewExternal'][$externalId] = $code;
+            }
+
             return $output;
         }
 
         $password = Str::random(12);
 
         try {
-            $vendor = DB::transaction(function () use ($clean, $username, $email, $status, $password) {
+            $vendor = DB::transaction(function () use ($clean, $username, $email, $status, $password, $externalId) {
                 $newUser = User::create([
                     'name'     => $clean['name'],
                     'username' => $username,
@@ -320,6 +404,7 @@ class VendorImportService
 
                 return Vendor::create([
                     'user_id'     => $newUser->id,
+                    'external_id' => $externalId,
                     'name'        => $clean['name'],
                     'phone'       => $clean['phone'] ?? null,
                     'description' => $clean['address'] ?? null,
@@ -335,6 +420,10 @@ class VendorImportService
             }
             $state['vendorUsersByUsername'][$lookupKey] = $newUser->id;
             $state['batchVendors'][$lookupKey] = $newUser->id;
+            if ($externalId !== null) {
+                $state['vendorUsersByExternalId'][$externalId] = $newUser->id;
+                $state['batchExternalIds'][$externalId] = $newUser->id;
+            }
 
             $this->log($vendor->id, 'create', $user->id);
 
@@ -362,10 +451,13 @@ class VendorImportService
             'users'                  => [],
             'vendorUsersByEmail'     => [],
             'vendorUsersByUsername'  => [],
+            'vendorUsersByExternalId'=> [],
             'otherUsernames'         => [],
             'otherEmails'            => [],
             'batchVendors'           => [],
+            'batchExternalIds'       => [],
             'batchPreview'           => [],
+            'batchPreviewExternal'   => [],
             'nextCode'               => (int) Vendor::nextCode(),
         ];
 
@@ -381,6 +473,9 @@ class VendorImportService
                 }
                 if ($emailKey !== '') {
                     $state['vendorUsersByEmail'][$emailKey] = $user->id;
+                }
+                if (!empty($user->vendor->external_id)) {
+                    $state['vendorUsersByExternalId'][(string) $user->vendor->external_id] = $user->id;
                 }
             } else {
                 if ($usernameKey !== '') {
@@ -445,6 +540,12 @@ class VendorImportService
                     break;
                 }
             }
+        }
+
+        $normalized['source_id'] = $this->nullIfBlank($normalized['source_id'] ?? null);
+
+        if ($normalized['source_id'] !== null) {
+            $normalized['source_id'] = trim((string) $normalized['source_id']);
         }
 
         $normalized['name'] = trim((string) $normalized['name']);

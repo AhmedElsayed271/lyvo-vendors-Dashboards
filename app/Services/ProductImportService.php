@@ -7,6 +7,7 @@ use App\Models\ParentCollection;
 use App\Models\Product;
 use App\Models\ProductVideo;
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -58,6 +59,36 @@ class ProductImportService
      * Maximum image size in bytes (4 MB) to match the manual upload rule.
      */
     private const MAX_IMAGE_BYTES = 4096 * 1024;
+
+    /**
+     * Column aliases accepted for the external products sheet.
+     */
+    private const EXTERNAL_ALIASES = [
+        'external_id'        => ['productid', 'product_id', 'external_id'],
+        'external_sku'       => ['sku', 'external_sku', 'productsku'],
+        'title'              => ['name_en', 'title', 'name', 'productname'],
+        'title_ar'           => ['name_ar', 'title_ar'],
+        'description'        => ['description_en', 'description'],
+        'description_ar'     => ['description_ar'],
+        'price'              => ['price'],
+        'quantity'           => ['quantity', 'qty'],
+        'status'             => ['productavail', 'status', 'availability'],
+        'vendor_external_id' => ['vendorproviderid', 'vendor_provider_id', 'vendorid', 'vendor_id'],
+        'image_url'          => ['mainimagelink', 'image_url', 'image'],
+    ];
+
+    /**
+     * Required sheet columns mapped to their internal normalized field.
+     */
+    private const EXTERNAL_REQUIRED_COLUMNS = [
+        'productid'        => 'external_id',
+        'sku'              => 'external_sku',
+        'name_en'          => 'title',
+        'price'            => 'price',
+        'quantity'         => 'quantity',
+        'productavail'     => 'status',
+        'vendorproviderid' => 'vendor_external_id',
+    ];
 
     protected $parentCollectionMapsData;
 
@@ -213,10 +244,671 @@ class ProductImportService
                 }
             }
 
-            $this->log($product->id, $status);
+            $this->log($product->id, $status, $user->id);
         }
 
         return $summary;
+    }
+
+    /**
+     * Import a single row and return its outcome.
+     *
+     * Used by the queued (chunked) import where every row is tracked in
+     * product_import_items and processed independently of the others.
+     *
+     * @param  array  $row
+     * @param  int    $rowNumber
+     * @param  int    $vendorId
+     * @param  User   $user
+     * @param  bool   $canUpdate
+     * @return array{status:string,title:string,product_id:?int,message:?string,warnings:array}
+     */
+    public function importRow(array $row, $rowNumber, $vendorId, User $user, $canUpdate = false)
+    {
+        $result = [
+            'status'     => 'failed',
+            'title'      => '',
+            'product_id' => null,
+            'message'    => null,
+            'warnings'   => [],
+        ];
+
+        $data = $this->normalizeRow($row);
+        $result['title'] = (string) ($data['title'] ?? '');
+
+        $validator = Validator::make($data, [
+            'sku'         => 'required|string|max:100',
+            'title'       => 'required|string|max:255',
+            'title_ar'    => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'description_ar' => 'nullable|string',
+            'price'       => 'required|numeric|min:0',
+            'quantity'    => 'required|integer|min:0',
+            'status'      => 'nullable|in:0,1',
+            'collection_name'   => 'nullable|string|max:255',
+            'collection_ref_id' => 'nullable|integer',
+            'source_id'         => 'nullable|string|max:100',
+            'video_url'         => 'nullable|string|max:2048',
+            'image_url'   => 'nullable|string|max:2048',
+        ]);
+
+        if ($validator->fails()) {
+            $result['message'] = $validator->errors()->first();
+
+            return $result;
+        }
+
+        $clean = $validator->validated();
+        $skuKey = mb_strtolower($clean['sku'], 'UTF-8');
+        $titleKey = mb_strtolower($clean['title'], 'UTF-8');
+
+        $product = Product::where('vendor_id', $vendorId)
+            ->whereNotNull('sku')
+            ->whereRaw('LOWER(sku) = ?', [$skuKey])
+            ->first();
+
+        if (!$product) {
+            $product = Product::where('vendor_id', $vendorId)
+                ->whereNull('sku')
+                ->whereRaw('LOWER(title) = ?', [$titleKey])
+                ->first();
+        }
+
+        if ($product && !$canUpdate) {
+            $result['message'] = trans('admin.You do not have permission to update products');
+
+            return $result;
+        }
+
+        $isNew = $product === null;
+
+        try {
+            $product = $this->saveProduct($product, $clean, $vendorId, $user->id);
+        } catch (\Throwable $e) {
+            $result['message'] = $e->getMessage();
+
+            return $result;
+        }
+
+        $status = $isNew ? 'create' : 'update';
+        $summary = ['warnings' => []];
+
+        $this->attachParentCollection($product, $clean, $rowNumber, $summary);
+
+        if (!empty($clean['video_url'])) {
+            $this->attachVideo($product, $clean, $rowNumber, $summary);
+        }
+
+        if (!empty($clean['image_url'])) {
+            try {
+                $this->syncImage($product, $clean['image_url']);
+            } catch (\Throwable $e) {
+                $summary['warnings'][] = [
+                    'row'     => $rowNumber,
+                    'title'   => $clean['title'],
+                    'message' => trans('admin.Image import failed') . ': ' . $e->getMessage(),
+                ];
+            }
+        }
+
+        $this->log($product->id, $status, $user->id);
+
+        $result['status'] = $isNew ? 'created' : 'updated';
+        $result['product_id'] = $product->id;
+        $result['warnings'] = $summary['warnings'];
+
+        return $result;
+    }
+
+    /**
+     * Strict preflight validation for the external products sheet.
+     *
+     * Blocking errors abort the whole sync before the queue starts:
+     * missing columns, missing/invalid required values, duplicate productid or
+     * sku inside the same file, unknown vendor ids and identifier conflicts
+     * with products already linked in Lyvo.
+     *
+     * Optional data (images, Arabic title/description, price = 0) is allowed.
+     *
+     * @return array<string, array<int, string>> errors keyed by "file" / "rows.{index}"
+     */
+    public function validateExternalRows(array $rows)
+    {
+        $errors = [];
+        $rows = array_values($rows);
+
+        if (!$rows) {
+            $errors['file'][] = trans('admin.The file contains no rows');
+
+            return $errors;
+        }
+
+        // Detect missing required sheet columns from the header keys present in the rows.
+        $availableKeys = [];
+
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            foreach ($row as $key => $value) {
+                $cleanKey = preg_replace('/^\xEF\xBB\xBF/', '', (string) $key);
+                $availableKeys[trim(mb_strtolower($cleanKey, 'UTF-8'))] = true;
+            }
+        }
+
+        $missingColumns = [];
+
+        foreach (self::EXTERNAL_REQUIRED_COLUMNS as $columnLabel => $field) {
+            $found = false;
+
+            foreach (self::EXTERNAL_ALIASES[$field] as $alias) {
+                if (isset($availableKeys[$alias])) {
+                    $found = true;
+                    break;
+                }
+            }
+
+            if (!$found) {
+                $missingColumns[] = $columnLabel;
+            }
+        }
+
+        if ($missingColumns) {
+            foreach ($missingColumns as $column) {
+                $errors['file'][] = trans('admin.Missing required column: :column', ['column' => $column]);
+            }
+
+            return $errors;
+        }
+
+        $normalizedRows = [];
+        $seenExternalIds = [];
+        $seenSkus = [];
+        $vendorIds = [];
+
+        $addRowError = function ($index, $rowNumber, $message) use (&$errors) {
+            $errors['rows.' . $index][] = trans('admin.Row :row', ['row' => $rowNumber]) . ': ' . $message;
+        };
+
+        foreach ($rows as $index => $row) {
+            $rowNumber = $index + 2;
+
+            if (!is_array($row)) {
+                $addRowError($index, $rowNumber, trans('admin.Invalid row data'));
+                $normalizedRows[$index] = null;
+                continue;
+            }
+
+            $data = $this->normalizeExternalRow($row);
+            $normalizedRows[$index] = $data;
+
+            // external_id (productid)
+            $externalId = $data['external_id'] !== null ? trim((string) $data['external_id']) : '';
+
+            if ($externalId === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'productid']));
+            } elseif (mb_strlen($externalId, 'UTF-8') > 100) {
+                $addRowError($index, $rowNumber, trans('admin.The :field may not be greater than :max characters.', ['field' => 'productid', 'max' => 100]));
+            }
+
+            // external_sku (sku)
+            $externalSku = trim((string) $data['external_sku']);
+
+            if ($externalSku === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'sku']));
+            } elseif (mb_strlen($externalSku, 'UTF-8') > 100) {
+                $addRowError($index, $rowNumber, trans('admin.The :field may not be greater than :max characters.', ['field' => 'sku', 'max' => 100]));
+            }
+
+            // title (name_en)
+            $title = trim((string) $data['title']);
+
+            if ($title === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'name_en']));
+            } elseif (mb_strlen($title, 'UTF-8') > 255) {
+                $addRowError($index, $rowNumber, trans('admin.The :field may not be greater than :max characters.', ['field' => 'name_en', 'max' => 255]));
+            }
+
+            // price
+            $rawPrice = $data['raw_price'] ?? null;
+            $price = $data['price'];
+
+            if ($rawPrice === null || trim((string) $rawPrice) === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'price']));
+            } elseif (!is_numeric((string) $price) || !is_finite((float) $price) || (float) $price < 0) {
+                $addRowError($index, $rowNumber, trans('admin.:field must be a number greater than or equal to 0.', ['field' => 'price']));
+            }
+
+            // quantity
+            $rawQuantity = $data['raw_quantity'] ?? null;
+            $quantity = $data['quantity'];
+
+            if ($rawQuantity === null || trim((string) $rawQuantity) === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'quantity']));
+            } elseif (!is_int($quantity) || $quantity < 0) {
+                $addRowError($index, $rowNumber, trans('admin.:field must be a whole number greater than or equal to 0.', ['field' => 'quantity']));
+            }
+
+            // status (productavail)
+            $rawStatus = $data['raw_status'] ?? null;
+
+            if ($rawStatus === null || trim((string) $rawStatus) === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'productavail']));
+            } elseif ($data['status'] === null) {
+                $addRowError($index, $rowNumber, trans('admin.Invalid value for :field: allowed values are Active and Draft.', ['field' => 'productavail']));
+            }
+
+            // vendor provider id (vendorproviderid)
+            $vendorId = $data['vendor_external_id'] !== null ? trim((string) $data['vendor_external_id']) : '';
+
+            if ($vendorId === '') {
+                $addRowError($index, $rowNumber, trans('admin.:field is required.', ['field' => 'vendorproviderid']));
+            } elseif (mb_strlen($vendorId, 'UTF-8') > 100) {
+                $addRowError($index, $rowNumber, trans('admin.The :field may not be greater than :max characters.', ['field' => 'vendorproviderid', 'max' => 100]));
+            } else {
+                $vendorIds[$vendorId] = true;
+            }
+
+            // Duplicates inside the same file.
+            if ($externalId !== '') {
+                $key = mb_strtolower($externalId, 'UTF-8');
+
+                if (isset($seenExternalIds[$key])) {
+                    $addRowError($index, $rowNumber, trans('admin.Duplicate :field :value (first seen on row :first).', [
+                        'field' => 'productid',
+                        'value' => $externalId,
+                        'first' => $seenExternalIds[$key],
+                    ]));
+                } else {
+                    $seenExternalIds[$key] = $rowNumber;
+                }
+            }
+
+            if ($externalSku !== '') {
+                $key = mb_strtolower($externalSku, 'UTF-8');
+
+                if (isset($seenSkus[$key])) {
+                    $addRowError($index, $rowNumber, trans('admin.Duplicate :field :value (first seen on row :first).', [
+                        'field' => 'sku',
+                        'value' => $externalSku,
+                        'first' => $seenSkus[$key],
+                    ]));
+                } else {
+                    $seenSkus[$key] = $rowNumber;
+                }
+            }
+        }
+
+        // Vendors must be synced first.
+        if ($vendorIds) {
+            $existingVendors = [];
+
+            foreach (array_chunk(array_keys($vendorIds), 500) as $chunk) {
+                foreach (Vendor::whereIn('external_id', $chunk)->pluck('external_id')->all() as $id) {
+                    $existingVendors[(string) $id] = true;
+                }
+            }
+
+            foreach ($normalizedRows as $index => $data) {
+                if (!$data) {
+                    continue;
+                }
+
+                $vendorId = $data['vendor_external_id'] !== null ? trim((string) $data['vendor_external_id']) : '';
+
+                if ($vendorId !== '' && !isset($existingVendors[$vendorId])) {
+                    $addRowError($index, $index + 2, trans('admin.Vendor not found for vendorproviderid :id', ['id' => $vendorId]));
+                }
+            }
+        }
+
+        // Preload existing products for identifier conflict checks.
+        $externalIdKeys = [];
+        $skuKeys = [];
+
+        foreach ($normalizedRows as $data) {
+            if (!$data) {
+                continue;
+            }
+
+            if (!empty($data['external_id'])) {
+                $externalIdKeys[mb_strtolower((string) $data['external_id'], 'UTF-8')] = (string) $data['external_id'];
+            }
+
+            if (!empty($data['external_sku'])) {
+                $skuKeys[mb_strtolower((string) $data['external_sku'], 'UTF-8')] = (string) $data['external_sku'];
+            }
+        }
+
+        $productsById = [];
+        $productsBySku = [];
+        $matchedProducts = [];
+
+        foreach (array_chunk(array_values($externalIdKeys), 500) as $chunk) {
+            foreach (Product::whereIn('external_id', $chunk)->get() as $product) {
+                $productsById[mb_strtolower((string) $product->external_id, 'UTF-8')] = $product;
+                $matchedProducts[$product->id] = $product;
+            }
+        }
+
+        foreach (array_chunk(array_keys($skuKeys), 500) as $chunk) {
+            $found = Product::where(function ($query) use ($chunk) {
+                $query->whereIn(DB::raw('LOWER(external_sku)'), $chunk)
+                    ->orWhereIn(DB::raw('LOWER(sku)'), $chunk);
+            })->get();
+
+            foreach ($found as $product) {
+                $matchedProducts[$product->id] = $product;
+            }
+        }
+
+        foreach ($matchedProducts as $product) {
+            foreach (['external_sku', 'sku'] as $field) {
+                $key = mb_strtolower(trim((string) $product->{$field}), 'UTF-8');
+
+                if ($key !== '') {
+                    $productsBySku[$key][$product->id] = $product;
+                }
+            }
+        }
+
+        foreach ($normalizedRows as $index => $data) {
+            if (!$data) {
+                continue;
+            }
+
+            $externalId = trim((string) ($data['external_id'] ?? ''));
+            $externalSku = trim((string) ($data['external_sku'] ?? ''));
+
+            if ($externalId === '' || $externalSku === '') {
+                continue;
+            }
+
+            $extKey = mb_strtolower($externalId, 'UTF-8');
+            $skuKey = mb_strtolower($externalSku, 'UTF-8');
+            $byExternal = $productsById[$extKey] ?? null;
+            $matches = $productsBySku[$skuKey] ?? [];
+
+            if ($byExternal) {
+                foreach ($matches as $match) {
+                    if ((int) $match->id !== (int) $byExternal->id) {
+                        $addRowError($index, $index + 2, trans('admin.Product conflict: SKU is linked to another product.'));
+                        break;
+                    }
+                }
+            } elseif (count($matches) > 1) {
+                $addRowError($index, $index + 2, trans('admin.Product conflict: SKU matches more than one product.'));
+            } elseif (count($matches) === 1) {
+                $match = reset($matches);
+
+                if (!empty($match->external_id) && mb_strtolower((string) $match->external_id, 'UTF-8') !== $extKey) {
+                    $addRowError($index, $index + 2, trans('admin.Product conflict: SKU belongs to a product linked to another external ID.'));
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Import a single row from the external system products sheet.
+     *
+     * The external system is the source of truth for products: rows are
+     * matched by external product id first, then by external SKU / SKU,
+     * and any conflict between identifiers fails the row instead of guessing.
+     *
+     * @param  array  $row
+     * @param  int    $rowNumber
+     * @param  User   $user
+     * @param  bool   $canUpdate
+     * @return array{status:string,title:string,product_id:?int,message:?string,warnings:array}
+     */
+    public function importExternalRow(array $row, $rowNumber, User $user, $canUpdate = false)
+    {
+        $result = [
+            'status'     => 'failed',
+            'title'      => '',
+            'product_id' => null,
+            'message'    => null,
+            'warnings'   => [],
+        ];
+
+        $data = $this->normalizeExternalRow($row);
+        $result['title'] = (string) ($data['title'] ?? '');
+
+        $validator = Validator::make($data, [
+            'external_id'        => 'required|string|max:100',
+            'external_sku'       => 'required|string|max:100',
+            'title'              => 'required|string|max:255',
+            'title_ar'           => 'nullable|string|max:255',
+            'description'        => 'nullable|string',
+            'description_ar'     => 'nullable|string',
+            'price'              => 'required|numeric|min:0',
+            'quantity'           => 'required|integer|min:0',
+            'status'             => 'nullable|in:0,1',
+            'vendor_external_id' => 'required|string|max:100',
+            'image_url'          => 'nullable|string|max:2048',
+        ]);
+
+        if ($validator->fails()) {
+            $result['message'] = $validator->errors()->first();
+
+            return $result;
+        }
+
+        $clean = $validator->validated();
+
+        // Resolve the vendor from the external vendor id (vendors sheet owns it).
+        $vendor = Vendor::where('external_id', $clean['vendor_external_id'])->first();
+
+        if (!$vendor) {
+            $result['message'] = trans('admin.Vendor not found for vendorproviderid :id', [
+                'id' => $clean['vendor_external_id'],
+            ]);
+
+            return $result;
+        }
+
+        $skuKey = mb_strtolower($clean['external_sku'], 'UTF-8');
+
+        $byExternal = Product::where('external_id', $clean['external_id'])->first();
+
+        if ($byExternal) {
+            // Another product must not own the same external SKU / SKU.
+            $conflict = Product::where('id', '!=', $byExternal->id)
+                ->where(function ($query) use ($skuKey) {
+                    $query->whereRaw('LOWER(external_sku) = ?', [$skuKey])
+                        ->orWhereRaw('LOWER(sku) = ?', [$skuKey]);
+                })
+                ->exists();
+
+            if ($conflict) {
+                $result['message'] = trans('admin.Product conflict: SKU is linked to another product.');
+                $result['product_id'] = $byExternal->id;
+
+                return $result;
+            }
+
+            $product = $byExternal;
+        } else {
+            $matches = Product::where(function ($query) use ($skuKey) {
+                $query->whereRaw('LOWER(external_sku) = ?', [$skuKey])
+                    ->orWhereRaw('LOWER(sku) = ?', [$skuKey]);
+            })->get();
+
+            if ($matches->count() > 1) {
+                $result['message'] = trans('admin.Product conflict: SKU matches more than one product.');
+
+                return $result;
+            }
+
+            $product = $matches->first();
+
+            if ($product && !empty($product->external_id) && (string) $product->external_id !== (string) $clean['external_id']) {
+                $result['message'] = trans('admin.Product conflict: SKU belongs to a product linked to another external ID.');
+
+                return $result;
+            }
+        }
+
+        if ($product && !$canUpdate) {
+            $result['message'] = trans('admin.You do not have permission to update products');
+
+            return $result;
+        }
+
+        $isNew = $product === null;
+
+        try {
+            $product = $this->saveExternalProduct($product, $clean, $vendor->id, $user->id);
+        } catch (\Throwable $e) {
+            $result['message'] = $e->getMessage();
+
+            return $result;
+        }
+
+        $summary = ['warnings' => []];
+
+        if (!empty($clean['image_url'])) {
+            try {
+                $this->syncImage($product, $clean['image_url']);
+            } catch (\Throwable $e) {
+                $summary['warnings'][] = [
+                    'row'     => $rowNumber,
+                    'title'   => $clean['title'],
+                    'message' => trans('admin.Image import failed') . ': ' . $e->getMessage(),
+                ];
+            }
+        }
+
+        $this->log($product->id, $isNew ? 'create' : 'update', $user->id);
+
+        $result['status'] = $isNew ? 'created' : 'updated';
+        $result['product_id'] = $product->id;
+        $result['warnings'] = $summary['warnings'];
+
+        return $result;
+    }
+
+    /**
+     * Normalize a row from the external products export.
+     */
+    private function normalizeExternalRow(array $row)
+    {
+        $normalizedKeys = [];
+
+        foreach ($row as $key => $value) {
+            $cleanKey = preg_replace('/^\xEF\xBB\xBF/', '', (string) $key);
+            $normalizedKeys[trim(mb_strtolower($cleanKey, 'UTF-8'))] = $value;
+        }
+
+        $row = $normalizedKeys;
+
+        $aliases = self::EXTERNAL_ALIASES;
+
+        $normalized = [
+            'external_id'        => null,
+            'external_sku'       => '',
+            'title'              => '',
+            'title_ar'           => null,
+            'description'        => null,
+            'description_ar'     => null,
+            'price'              => null,
+            'quantity'           => 0,
+            'status'             => null,
+            'vendor_external_id' => null,
+            'image_url'          => null,
+        ];
+
+        foreach ($aliases as $field => $keys) {
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $row)) {
+                    $normalized[$field] = $row[$key];
+                    break;
+                }
+            }
+        }
+
+        $normalized['external_id'] = $this->nullIfBlank($normalized['external_id']);
+        $normalized['external_sku'] = mb_strtoupper(trim((string) $normalized['external_sku']), 'UTF-8');
+        $normalized['title'] = trim((string) $normalized['title']);
+        $normalized['title_ar'] = $this->nullIfBlank($normalized['title_ar']);
+        $normalized['description'] = $this->nullIfBlank($normalized['description']);
+        $normalized['description_ar'] = $this->nullIfBlank($normalized['description_ar']);
+        $normalized['image_url'] = $this->nullIfBlank($normalized['image_url']);
+        $normalized['vendor_external_id'] = $this->nullIfBlank($normalized['vendor_external_id']);
+
+        foreach (['title_ar', 'description', 'description_ar', 'image_url', 'vendor_external_id'] as $field) {
+            if ($normalized[$field] !== null) {
+                $normalized[$field] = trim((string) $normalized[$field]);
+            }
+        }
+
+        // Keep identifier values as plain strings (ids may be numeric in Excel).
+        if ($normalized['external_id'] !== null) {
+            $normalized['external_id'] = trim((string) $normalized['external_id']);
+        }
+
+        if ($normalized['vendor_external_id'] !== null && is_float($normalized['vendor_external_id']) && floor($normalized['vendor_external_id']) == $normalized['vendor_external_id']) {
+            $normalized['vendor_external_id'] = (string) (int) $normalized['vendor_external_id'];
+        }
+
+        $normalized['raw_status'] = $normalized['status'] ?? null;
+        $normalized['raw_price'] = $normalized['price'] ?? null;
+        $normalized['raw_quantity'] = $normalized['quantity'] ?? null;
+
+        $normalized['status'] = $this->normalizeStatus($normalized['status'] ?? null);
+        $normalized['price'] = $this->normalizeNumber($normalized['price']);
+        $normalized['quantity'] = $this->normalizeNumber($normalized['quantity']);
+
+        if ($normalized['quantity'] !== null && $normalized['quantity'] !== '' && is_numeric($normalized['quantity']) && floor((float) $normalized['quantity']) == (float) $normalized['quantity']) {
+            $normalized['quantity'] = (int) $normalized['quantity'];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Create or update a product synced from the external source.
+     *
+     * Lyvo keeps its own product id and SKU for linked products; external
+     * identifiers are stored in external_id / external_sku.
+     */
+    private function saveExternalProduct(?Product $product, array $data, $vendorId, $userId)
+    {
+        return DB::transaction(function () use ($product, $data, $vendorId, $userId) {
+            $attributes = [
+                'vendor_id'    => $vendorId,
+                'title'        => $data['title'],
+                'description'  => $data['description'] ?? null,
+                'price'        => $data['price'],
+                'quantity'     => (int) $data['quantity'],
+                'external_id'  => $data['external_id'],
+                'external_sku' => $data['external_sku'],
+            ];
+
+            if (($data['status'] ?? null) !== null) {
+                $attributes['status'] = (int) $data['status'];
+            }
+
+            if ($product) {
+                if (trim((string) $product->sku) === '') {
+                    $attributes['sku'] = $data['external_sku'];
+                }
+
+                $product->fill($attributes)->save();
+            } else {
+                $product = Product::create($attributes + [
+                    'sku'        => $data['external_sku'],
+                    'created_by' => $userId,
+                ]);
+            }
+
+            $this->saveTranslation($product, $data);
+
+            return $product;
+        });
     }
 
     /**
@@ -404,7 +1096,7 @@ class ProductImportService
             return Product::STATUS_ACTIVE;
         }
 
-        if (in_array($status, ['inactive', '0', 'غير نشط', 'معطل'], true)) {
+        if (in_array($status, ['inactive', 'draft', '0', 'غير نشط', 'معطل'], true)) {
             return Product::STATUS_INACTIVE;
         }
 
@@ -740,13 +1432,13 @@ class ProductImportService
         );
     }
 
-    private function log($id, $description)
+    private function log($id, $description, $userId = null)
     {
         $this->ActivityLogsService->insert([
             'subject_id'   => $id,
             'subject_type' => 'App\Models\Product',
             'description'  => $description,
-            'causer_id'    => auth('user')->user()->id,
+            'causer_id'    => $userId ?: auth('user')->id(),
             'causer_type'  => 'App\Models\User',
             'properties'   => null,
         ]);

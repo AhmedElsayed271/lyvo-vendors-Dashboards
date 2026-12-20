@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Lyvo Dashboard
+Comment=Start web server, queue worker and WebSocket server
+Exec=bash -c "p=\"\${1#file://}\"; cd \"\$(dirname \"\$p\")\" && bash ./run.sh" _ %k
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;

@@ -122,6 +122,17 @@
             </li>
           @endif
 
+          @if (auth('user')->user()->has_permission('create-products') && !auth('user')->user()->isVendor())
+            <li class="nav-item">
+              <a href="{{route('dashboard.sync.index')}}" class="nav-link {{request()->routeIs('dashboard.sync.*')? 'active':''}}">
+                <i class="nav-icon fas fa-arrows-rotate"></i>
+                <p>
+                  {{ trans('admin.External System Sync') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
           @if (auth('user')->user()->has_permission('read-settings'))
             <li class="nav-item">
               <a href="{{route('dashboard.settings.edit')}}" class="nav-link {{request()->routeIs('dashboard.settings.*')? 'active':''}}">

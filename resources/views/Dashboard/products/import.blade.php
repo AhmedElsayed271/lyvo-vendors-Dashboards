@@ -37,6 +37,7 @@
         font-size: 12px;
     }
     .import-stat-total { background: #6c757d; }
+    .import-stat-processed { background: #3b82f6; }
     .import-stat-created { background: #28a745; }
     .import-stat-updated { background: #17a2b8; }
     .import-stat-failed { background: #dc3545; }
@@ -45,6 +46,9 @@
     .import-errors-table td {
         font-size: 13px;
         vertical-align: middle;
+    }
+    #import-progress-bar {
+        transition: width .35s ease;
     }
 </style>
 @endsection
@@ -73,7 +77,7 @@
                         <h3 class="card-title">{{ trans('admin.Import products') }}</h3>
                     </div>
 
-                    <form id="import-form" method="post" action="{{ route('dashboard.products.import.store') }}" enctype="multipart/form-data">
+                    <form id="import-form" method="post" action="{{ route('dashboard.products.import.start') }}" enctype="multipart/form-data">
                         @csrf
 
                         <div class="card-body">
@@ -145,10 +149,69 @@
                     <div class="card-header">
                         <h3 class="card-title">{{ trans('admin.Import result') }}</h3>
                     </div>
-                    <div class="card-body" id="import-result">
-                        <div class="text-center text-muted py-4">
-                            <i class="fas fa-chart-simple" style="font-size: 40px;"></i>
-                            <p class="mt-2 mb-0">{{ trans('admin.No import has been run yet') }}</p>
+                    <div class="card-body">
+                        <div id="import-progress-panel" class="d-none">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge badge-secondary" id="import-progress-status">{{ trans('admin.Queued') }}</span>
+                                <small class="text-muted" id="import-progress-connection">
+                                    <i class="fas fa-sync-alt fa-spin"></i> {{ trans('admin.Polling updates') }}
+                                </small>
+                            </div>
+
+                            <div class="progress mb-3" style="height: 22px;">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                                     id="import-progress-bar" role="progressbar" style="width: 0%;"
+                                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-6 mb-2">
+                                    <div class="import-stat import-stat-total">
+                                        <h3 id="import-progress-total">0</h3>
+                                        <small>{{ trans('admin.Total rows') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="import-stat import-stat-processed">
+                                        <h3 id="import-progress-processed">0</h3>
+                                        <small>{{ trans('admin.Processed') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="import-stat import-stat-created">
+                                        <h3 id="import-progress-created">0</h3>
+                                        <small>{{ trans('admin.Created') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="import-stat import-stat-updated">
+                                        <h3 id="import-progress-updated">0</h3>
+                                        <small>{{ trans('admin.Updated') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="import-stat import-stat-failed">
+                                        <h3 id="import-progress-failed">0</h3>
+                                        <small>{{ trans('admin.Failed') }}</small>
+                                    </div>
+                                </div>
+                                <div class="col-6 mb-2">
+                                    <div class="import-stat import-stat-warnings">
+                                        <h3 id="import-progress-warnings">0</h3>
+                                        <small>{{ trans('admin.Warnings') }}</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <p class="text-muted small mb-1">{{ trans('admin.Import is running in the background. Keep this page open to follow the progress.') }}</p>
+                            <p class="text-muted small mb-0">{{ trans('admin.Make sure the queue worker and WebSocket server are running.') }}</p>
+                        </div>
+
+                        <div id="import-result">
+                            <div class="text-center text-muted py-4">
+                                <i class="fas fa-chart-simple" style="font-size: 40px;"></i>
+                                <p class="mt-2 mb-0">{{ trans('admin.No import has been run yet') }}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -159,6 +222,8 @@
 
 @section('script')
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pusher-js@8.4.0/dist/web/pusher.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.16.1/dist/echo.iife.js"></script>
 
 <script type="text/javascript">
     (function () {
@@ -168,9 +233,16 @@
         const dropzone = document.getElementById('import-dropzone');
         const submitBtn = document.getElementById('import-submit');
         const resultBox = document.getElementById('import-result');
+        const progressPanel = document.getElementById('import-progress-panel');
 
-        const importUrl = "{{ route('dashboard.products.import.store') }}";
+        const startUrl = "{{ route('dashboard.products.import.start') }}";
         const csrfToken = "{{ csrf_token() }}";
+
+        const pusherKey = @json(config('broadcasting.connections.pusher.key'));
+        const pusherCluster = @json(config('broadcasting.connections.pusher.options.cluster', 'mt1'));
+        const pusherPort = @json((int) config('broadcasting.connections.pusher.options.port', 6001));
+        const pusherScheme = @json(config('broadcasting.connections.pusher.options.scheme', 'http'));
+        const forceTLS = pusherScheme === 'https';
 
         const messages = {
             noRows: @json(trans('admin.The file contains no rows')),
@@ -178,6 +250,7 @@
             selectFile: @json(trans('admin.Please select a file to import')),
             failed: @json(trans('admin.Import failed')),
             importing: @json(trans('admin.Importing...')),
+            starting: @json(trans('admin.Starting import...')),
             importLabel: @json(trans('admin.Import')),
             resultTitle: @json(trans('admin.Import result')),
             total: @json(trans('admin.Total rows')),
@@ -189,6 +262,16 @@
             title: @json(trans('admin.Title')),
             message: @json(trans('admin.Message')),
             success: @json(trans('admin.success')),
+            wsConnected: @json(trans('admin.WebSocket connected')),
+            polling: @json(trans('admin.Polling updates')),
+            queuedMessage: @json(trans('admin.Import is queued and waiting for the queue worker.')),
+            completed: @json(trans('admin.Import completed')),
+            statuses: {
+                pending: @json(trans('admin.Queued')),
+                running: @json(trans('admin.Running')),
+                completed: @json(trans('admin.Completed')),
+                failed: @json(trans('admin.Failed')),
+            },
         };
 
         const headerMap = {
@@ -259,6 +342,11 @@
             'vimeo': 'video_url',
         };
 
+        let currentImport = null;
+        let pollTimer = null;
+        let echo = null;
+        let finished = false;
+
         function escapeHtml(value) {
             return String(value === null || value === undefined ? '' : value)
                 .replace(/&/g, '&amp;')
@@ -274,14 +362,16 @@
             }
         }
 
-        function setLoading(loading) {
+        function setLoading(loading, label) {
             submitBtn.disabled = loading;
             submitBtn.innerHTML = loading
-                ? '<i class="fas fa-spinner fa-spin"></i> ' + messages.importing
+                ? '<i class="fas fa-spinner fa-spin"></i> ' + (label || messages.importing)
                 : '<i class="fas fa-file-import"></i> ' + messages.importLabel;
         }
 
         function showError(message) {
+            progressPanel.classList.add('d-none');
+            resultBox.classList.remove('d-none');
             resultBox.innerHTML = '<div class="alert alert-danger mb-0"><i class="fas fa-circle-exclamation"></i> ' + escapeHtml(message) + '</div>';
         }
 
@@ -409,6 +499,8 @@
                 html += '<div class="alert alert-success mt-2 mb-0"><i class="fas fa-circle-check"></i> ' + escapeHtml(messages.success) + '</div>';
             }
 
+            progressPanel.classList.add('d-none');
+            resultBox.classList.remove('d-none');
             resultBox.innerHTML = html;
         }
 
@@ -422,7 +514,237 @@
             });
 
             html += '</ul></div>';
+            progressPanel.classList.add('d-none');
+            resultBox.classList.remove('d-none');
             resultBox.innerHTML = html;
+        }
+
+        function normalizeProgress(data) {
+            return {
+                status: data.status || data.state || 'pending',
+                total: Number(data.total || 0),
+                processed: Number(data.processed || 0),
+                created: Number(data.created || 0),
+                updated: Number(data.updated || 0),
+                failed: Number(data.failed || 0),
+                warning_count: Number(data.warning_count || 0),
+                percent: Number(data.percent || 0),
+                finished: !!data.finished,
+            };
+        }
+
+        function setConnectionBadge(connected) {
+            const badge = document.getElementById('import-progress-connection');
+
+            if (!badge) {
+                return;
+            }
+
+            badge.innerHTML = connected
+                ? '<i class="fas fa-bolt text-success"></i> ' + escapeHtml(messages.wsConnected)
+                : '<i class="fas fa-sync-alt fa-spin"></i> ' + escapeHtml(messages.polling);
+        }
+
+        function renderProgress(progress) {
+            const statusBadge = document.getElementById('import-progress-status');
+            const bar = document.getElementById('import-progress-bar');
+
+            if (statusBadge) {
+                const labels = {
+                    pending: messages.statuses.pending,
+                    running: messages.statuses.running,
+                    completed: messages.statuses.completed,
+                    failed: messages.statuses.failed,
+                };
+                const classes = {
+                    pending: 'badge-secondary',
+                    running: 'badge-info',
+                    completed: 'badge-success',
+                    failed: 'badge-danger',
+                };
+
+                statusBadge.className = 'badge ' + (classes[progress.status] || 'badge-secondary');
+                statusBadge.textContent = labels[progress.status] || progress.status;
+            }
+
+            if (bar) {
+                const percent = Math.max(0, Math.min(100, progress.percent));
+                bar.style.width = percent + '%';
+                bar.setAttribute('aria-valuenow', String(percent));
+                bar.textContent = percent + '%';
+
+                if (progress.status === 'failed') {
+                    bar.className = 'progress-bar bg-danger';
+                } else if (progress.status === 'completed') {
+                    bar.className = 'progress-bar bg-success';
+                } else {
+                    bar.className = 'progress-bar progress-bar-striped progress-bar-animated bg-primary';
+                }
+            }
+
+            document.getElementById('import-progress-total').textContent = progress.total;
+            document.getElementById('import-progress-processed').textContent = progress.processed;
+            document.getElementById('import-progress-created').textContent = progress.created;
+            document.getElementById('import-progress-updated').textContent = progress.updated;
+            document.getElementById('import-progress-failed').textContent = progress.failed;
+            document.getElementById('import-progress-warnings').textContent = progress.warning_count;
+        }
+
+        function handleProgress(data) {
+            if (finished || !currentImport) {
+                return;
+            }
+
+            const progress = normalizeProgress(data);
+            renderProgress(progress);
+
+            if (progress.status === 'pending') {
+                resultBox.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-hourglass-half" style="font-size: 30px;"></i><p class="mt-2 mb-0 small">' + escapeHtml(messages.queuedMessage) + '</p></div>';
+            }
+
+            if (progress.finished) {
+                finalizeImport();
+            }
+        }
+
+        function pollProgress() {
+            if (!currentImport || finished) {
+                return;
+            }
+
+            fetch(currentImport.progressUrl, {
+                headers: { 'Accept': 'application/json' },
+            })
+                .then(function (response) {
+                    return response.ok ? response.json() : null;
+                })
+                .then(function (data) {
+                    if (data) {
+                        handleProgress(data);
+                    }
+                })
+                .catch(function () {});
+        }
+
+        function disconnectSocket() {
+            if (echo) {
+                try {
+                    echo.disconnect();
+                } catch (error) {}
+                echo = null;
+            }
+        }
+
+        function connectSocket(token) {
+            if (typeof Echo === 'undefined' || typeof Pusher === 'undefined' || !pusherKey) {
+                setConnectionBadge(false);
+                return;
+            }
+
+            try {
+                echo = new Echo({
+                    broadcaster: 'pusher',
+                    key: pusherKey,
+                    cluster: pusherCluster,
+                    wsHost: window.location.hostname,
+                    wsPort: pusherPort,
+                    wssPort: pusherPort,
+                    forceTLS: forceTLS,
+                    encrypted: forceTLS,
+                    enabledTransports: forceTLS ? ['wss'] : ['ws'],
+                    disableStats: true,
+                });
+
+                echo.connector.pusher.connection.bind('connected', function () {
+                    setConnectionBadge(true);
+                });
+
+                echo.connector.pusher.connection.bind('unavailable', function () {
+                    setConnectionBadge(false);
+                });
+
+                echo.connector.pusher.connection.bind('failed', function () {
+                    setConnectionBadge(false);
+                });
+
+                echo.channel('product-import.' + token).listen('.ProductImportProgress', function (data) {
+                    handleProgress(data);
+                });
+            } catch (error) {
+                setConnectionBadge(false);
+            }
+        }
+
+        function finalizeImport() {
+            if (finished) {
+                return;
+            }
+
+            finished = true;
+
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+
+            disconnectSocket();
+            setLoading(false);
+
+            fetch(currentImport.progressUrl, {
+                headers: { 'Accept': 'application/json' },
+            })
+                .then(function (response) {
+                    return response.ok ? response.json() : null;
+                })
+                .then(function (data) {
+                    if (!data) {
+                        showError(messages.failed);
+                        return;
+                    }
+
+                    if (data.state === 'failed') {
+                        showError(data.error_message || messages.failed);
+                        return;
+                    }
+
+                    renderResult(data);
+                })
+                .catch(function () {
+                    showError(messages.failed);
+                });
+        }
+
+        function startTracking(data) {
+            currentImport = {
+                id: data.import_id,
+                token: data.token,
+                progressUrl: data.progress_url,
+            };
+            finished = false;
+
+            progressPanel.classList.remove('d-none');
+            resultBox.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-hourglass-half" style="font-size: 30px;"></i><p class="mt-2 mb-0 small">' + escapeHtml(messages.queuedMessage) + '</p></div>';
+
+            renderProgress({
+                status: 'pending',
+                total: Number(data.total || 0),
+                processed: 0,
+                created: 0,
+                updated: 0,
+                failed: 0,
+                warning_count: 0,
+                percent: 0,
+                finished: false,
+            });
+
+            setLoading(true, messages.starting);
+            connectSocket(data.token);
+
+            if (pollTimer) {
+                clearInterval(pollTimer);
+            }
+            pollTimer = setInterval(pollProgress, 2000);
+            pollProgress();
         }
 
         fileInput.addEventListener('change', function () {
@@ -463,7 +785,11 @@
             }
 
             setLoading(true);
-            resultBox.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin" style="font-size: 34px;"></i><p class="mt-2 mb-0">' + escapeHtml(messages.importing) + '</p></div>';
+            progressPanel.classList.add('d-none');
+            resultBox.classList.remove('d-none');
+            resultBox.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin" style="font-size: 34px;"></i><p class="mt-2 mb-0">' + escapeHtml(messages.starting) + '</p></div>';
+
+            let started = false;
 
             readFile(file)
                 .then(function (rows) {
@@ -471,14 +797,14 @@
                         throw new Error(messages.noRows);
                     }
 
-                    const payload = { rows: rows };
+                    const payload = { rows: rows, file_name: file.name };
                     const vendorSelect = document.getElementById('vendor_id');
 
                     if (vendorSelect) {
                         payload.vendor_id = vendorSelect.value;
                     }
 
-                    return fetch(importUrl, {
+                    return fetch(startUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -503,13 +829,16 @@
                         throw new Error(result.data.message || messages.failed);
                     }
 
-                    renderResult(result.data);
+                    started = true;
+                    startTracking(result.data);
                 })
                 .catch(function (error) {
                     showError(error.message || messages.failed);
                 })
                 .finally(function () {
-                    setLoading(false);
+                    if (!started) {
+                        setLoading(false);
+                    }
                 });
         });
     })();

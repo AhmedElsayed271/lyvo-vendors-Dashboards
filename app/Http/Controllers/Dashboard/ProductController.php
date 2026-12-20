@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\products\createRequest;
 use App\Http\Requests\products\editRequest;
+use App\Jobs\ProcessProductImportChunk;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImport;
+use App\Models\ProductImportItem;
 use App\Models\ProductVideo;
 use App\Models\Vendor;
 use App\Services\ActivityLogsService;
@@ -19,6 +22,7 @@ use App\Services\SimpleXlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
@@ -42,7 +46,7 @@ class ProductController extends Controller
         $this->ProductImageRenamer = $ProductImageRenamer;
 
         $this->middleware('permissionMiddleware:read-products')->only(['index', 'show']);
-        $this->middleware('permissionMiddleware:create-products')->only(['create', 'store', 'importView', 'import', 'importTemplate']);
+        $this->middleware('permissionMiddleware:create-products')->only(['create', 'store', 'importView', 'import', 'importStart', 'importProgress', 'importTemplate']);
         $this->middleware('permissionMiddleware:update-products')->only(['edit', 'update']);
         $this->middleware('permissionMiddleware:delete-products')->only('destroy');
     }
@@ -179,6 +183,132 @@ class ProductController extends Controller
         $this->AdminNotificationService->productsImported($vendorId, $user, $result);
 
         return response()->json(array_merge(['status' => 'success'], $result));
+    }
+
+    /**
+     * Start an asynchronous product import: rows are stored and processed by
+     * queued chunk jobs while the browser follows the live progress.
+     */
+    public function importStart(Request $request)
+    {
+        $user = auth('user')->user();
+
+        $rules = [
+            'rows'      => 'required|array|min:1|max:' . ProductImportService::MAX_ROWS,
+            'file_name' => 'nullable|string|max:255',
+        ];
+
+        if (!$user->isVendor()) {
+            $rules['vendor_id'] = 'required|exists:vendors,id';
+        }
+
+        $request->validate($rules);
+
+        $vendorId = $user->isVendor() ? $user->vendor->id : (int) $request->vendor_id;
+        $rows = array_values((array) $request->input('rows', []));
+        $fileName = trim((string) $request->input('file_name', ''));
+
+        $import = DB::transaction(function () use ($rows, $vendorId, $user, $fileName) {
+            $import = ProductImport::create([
+                'vendor_id'  => $vendorId,
+                'user_id'    => $user->id,
+                'file_name'  => $fileName !== '' ? mb_substr($fileName, 0, 255) : null,
+                'token'      => Str::random(48),
+                'status'     => ProductImport::STATUS_PENDING,
+                'can_update' => $user->has_permission('update-products'),
+                'total_rows' => count($rows),
+            ]);
+
+            $now = now();
+            $items = [];
+
+            foreach ($rows as $index => $row) {
+                $items[] = [
+                    'product_import_id' => $import->id,
+                    'row_number'        => $index + 2,
+                    'payload'           => json_encode(is_array($row) ? $row : [], JSON_UNESCAPED_UNICODE),
+                    'status'            => ProductImportItem::STATUS_PENDING,
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
+                ];
+
+                if (count($items) >= 500) {
+                    ProductImportItem::insert($items);
+                    $items = [];
+                }
+            }
+
+            if ($items) {
+                ProductImportItem::insert($items);
+            }
+
+            return $import;
+        });
+
+        ProcessProductImportChunk::dispatch($import->id);
+
+        return response()->json([
+            'status'       => 'success',
+            'import_id'    => $import->id,
+            'token'        => $import->token,
+            'total'        => (int) $import->total_rows,
+            'progress_url' => route('dashboard.products.import.progress', $import->id),
+        ]);
+    }
+
+    /**
+     * Return the current state of an import (used by the polling fallback and
+     * to fetch the final error/warning details).
+     */
+    public function importProgress($id)
+    {
+        $user = auth('user')->user();
+
+        $import = ProductImport::with(['items' => function ($query) {
+            $query->where(function ($query) {
+                $query->where('status', ProductImportItem::STATUS_FAILED)
+                    ->orWhereNotNull('warnings');
+            });
+        }])->findOrFail($id);
+
+        if ($user->isVendor() && (int) $import->vendor_id !== (int) $user->vendor->id) {
+            abort(403);
+        }
+
+        $errors = [];
+        $warnings = [];
+
+        foreach ($import->items as $item) {
+            if ($item->status === ProductImportItem::STATUS_FAILED) {
+                $errors[] = [
+                    'row'     => $item->row_number,
+                    'title'   => $item->title,
+                    'message' => $item->message,
+                ];
+            }
+
+            foreach ((array) ($item->warnings ?? []) as $warning) {
+                $warnings[] = $warning;
+            }
+        }
+
+        return response()->json([
+            'status'        => 'success',
+            'import_id'     => $import->id,
+            'state'         => $import->status,
+            'total'         => (int) $import->total_rows,
+            'processed'     => (int) $import->processed_rows,
+            'created'       => (int) $import->created_count,
+            'updated'       => (int) $import->updated_count,
+            'failed'        => (int) $import->failed_count,
+            'warning_count' => (int) $import->warning_count,
+            'warnings'      => $warnings,
+            'errors'        => $errors,
+            'percent'       => $import->progressPercent(),
+            'finished'      => $import->isFinished(),
+            'error_message' => $import->error_message,
+            'file_name'     => $import->file_name,
+        ]);
     }
 
     public function importTemplate()

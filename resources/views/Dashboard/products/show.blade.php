@@ -11,7 +11,7 @@
     $mainImageId = $mainImage ? $mainImage->id : null;
     $mainImageUrl = $mainImage ? $mainImage->getUrl() : $data->getImageUrl();
     $detailTitle = $data->localizedTitle();
-    $detailDescription = $data->localizedDescription();
+    $detailDescription = \App\Support\HtmlSanitizer::sanitize($data->localizedDescription());
 @endphp
 
 @section('style')
@@ -136,8 +136,28 @@
     .product-detail-description {
         color: #6c757d;
         line-height: 1.7;
-        white-space: pre-line;
         word-break: break-word;
+    }
+    .product-detail-description p {
+        margin-bottom: 10px;
+    }
+    .product-detail-description ul,
+    .product-detail-description ol {
+        padding-inline-start: 22px;
+    }
+    .product-detail-description img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 8px;
+    }
+    .product-detail-description table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .product-detail-description th,
+    .product-detail-description td {
+        border: 1px solid #e4e8ec;
+        padding: 6px 8px;
     }
     .product-detail-price {
         font-size: 26px;
@@ -239,9 +259,13 @@
 
                     <h2 class="product-detail-title">{{ $detailTitle }}</h2>
 
-                    <p class="product-detail-description">
-                        {{ $detailDescription ?: trans('admin.No description provided') }}
-                    </p>
+                    <div class="product-detail-description">
+                        @if ($detailDescription !== '')
+                            {!! $detailDescription !!}
+                        @else
+                            {{ trans('admin.No description provided') }}
+                        @endif
+                    </div>
 
                     <hr>
 
