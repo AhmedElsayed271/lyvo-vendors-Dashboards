@@ -50,36 +50,60 @@
                                 <div class="col-lg-6">
                                     <div class="form-group">
                                         <label for="logo">{{ trans('admin.Logo') }}</label>
-                                        <input type="file" name="logo" id="logo" accept="image/*" class="form-control-file @error('logo') is-invalid @enderror">
-                                        @error('logo')
-                                            <span class="invalid-feedback d-block">{{ $message }}</span>
-                                        @enderror
-                                        @if ($data->logo)
-                                            <div class="form-check mt-2">
-                                                <input type="checkbox" name="remove_logo" value="1" id="remove_logo" class="form-check-input" @checked(old('remove_logo'))>
-                                                <label class="form-check-label" for="remove_logo">{{ trans('admin.Remove logo') }}</label>
+                                        @if ($canEdit['logo'])
+                                            <input type="file" name="logo" id="logo" accept="image/*" class="form-control-file @error('logo') is-invalid @enderror">
+                                            @error('logo')
+                                                <span class="invalid-feedback d-block">{{ $message }}</span>
+                                            @enderror
+                                            @if ($data->logo)
+                                                <div class="form-check mt-2">
+                                                    <input type="checkbox" name="remove_logo" value="1" id="remove_logo" class="form-check-input" @checked(old('remove_logo'))>
+                                                    <label class="form-check-label" for="remove_logo">{{ trans('admin.Remove logo') }}</label>
+                                                </div>
+                                            @endif
+                                        @else
+                                            <div class="form-control-plaintext py-0">
+                                                {{ $data->logo ?: '-' }}
+                                                <span class="badge badge-secondary ml-1">{{ trans('admin.Read only') }}</span>
                                             </div>
                                         @endif
                                     </div>
                                 </div>
 
                                 <div class="col-lg-6">
-                                    @include('components.form.input', [
-                                        'type' => 'text',
-                                        'class' => 'form-control',
-                                        'name' => 'phone',
-                                        'label' => trans('admin.Phone'),
-                                        'value' => old('phone', $data->phone),
-                                    ])
+                                    @if ($canEdit['phone'])
+                                        @include('components.form.input', [
+                                            'type' => 'text',
+                                            'class' => 'form-control',
+                                            'name' => 'phone',
+                                            'label' => trans('admin.Phone'),
+                                            'value' => old('phone', $data->phone),
+                                        ])
+                                    @else
+                                        <div class="form-group">
+                                            <label>{{ trans('admin.Phone') }}</label>
+                                            <div class="form-control-plaintext py-0">
+                                                {{ $data->phone ?: '-' }}
+                                                <span class="badge badge-secondary ml-1">{{ trans('admin.Read only') }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <div class="col-lg-12">
                                     <div class="form-group">
                                         <label for="description">{{ trans('admin.Description') }}</label>
-                                        <textarea class="form-control @error('description') is-invalid @enderror" name="description" id="description" rows="5">{{ old('description', $data->description) }}</textarea>
-                                        @error('description')
-                                            <span class="invalid-feedback">{{ $message }}</span>
-                                        @enderror
+                                        @if ($canEdit['description'])
+                                            <textarea class="form-control @error('description') is-invalid @enderror" name="description" id="description" rows="5">{{ old('description', $data->description) }}</textarea>
+                                            @error('description')
+                                                <span class="invalid-feedback">{{ $message }}</span>
+                                            @enderror
+                                        @else
+                                            <div class="form-control-plaintext py-0" style="white-space: pre-line;">
+                                                {{ $data->description ?: '-' }}
+                                                <span class="badge badge-secondary ml-1">{{ trans('admin.Read only') }}</span>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>

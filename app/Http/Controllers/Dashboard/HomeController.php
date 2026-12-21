@@ -2,26 +2,24 @@
 
 namespace App\Http\Controllers\Dashboard;
 
-use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
-use App\Notifications\testNotification;
+use App\Services\AdminDashboardService;
 use App\Services\VendorDashboardService;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 
 class HomeController extends Controller
 {
-    public function index(VendorDashboardService $vendorDashboard)
+    public function index(VendorDashboardService $vendorDashboard, AdminDashboardService $adminDashboard)
     {
         $user = auth('user')->user();
 
-        if (!$user->isVendor()) {
-            return view('Dashboard.home');
+        if ($user->isVendor()) {
+            return view('Dashboard.home')->with([
+                'vendorDashboard' => $vendorDashboard->summary($user->vendor, $user),
+            ]);
         }
 
         return view('Dashboard.home')->with([
-            'vendorDashboard' => $vendorDashboard->summary($user->vendor, $user),
+            'adminDashboard' => $adminDashboard->summary($user),
         ]);
     }
 }

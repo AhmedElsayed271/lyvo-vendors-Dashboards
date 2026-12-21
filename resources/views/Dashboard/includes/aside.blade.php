@@ -39,7 +39,7 @@
             </a>
           </li>
 
-          @if (auth('user')->user()->isVendor() && auth('user')->user()->has_permission('update-store'))
+          @if (auth('user')->user()->isVendor() && auth('user')->user()->canEditStore())
             <li class="nav-item">
               <a href="{{route('dashboard.store.edit')}}" class="nav-link {{request()->routeIs('dashboard.store.*')? 'active':''}}">
                 <i class="nav-icon fas fa-store"></i>
@@ -51,7 +51,7 @@
           @endif
 
           {{-- menu-open --}}
-          @if (auth('user')->user()->has_permission('read-users'))
+          @if (auth('user')->user()->has_any_permissions(['read-users', 'read-roles']))
             <li class="nav-item {{(request()->routeIs('dashboard.users.*') || request()->routeIs('dashboard.roles.*'))? 'menu-open':''}}">
               <a href="#" class="nav-link">
                 <i class="fas fa-user"></i>
@@ -61,19 +61,23 @@
                 <i class="right fas fa-chevron-right"></i>
               </a>
               <ul class="nav nav-treeview">
-                <li class="nav-item">
-                  <a href="{{route('dashboard.users.index')}}" class="nav-link {{(request()->routeIs('dashboard.users.*'))? 'active':''}}">
-                    <i class="far fa-circle nav-icon"></i>
-                    <p>{{ trans('admin.Users') }}</p>
-                  </a>
-                </li>
+                @if (auth('user')->user()->has_permission('read-users'))
+                  <li class="nav-item">
+                    <a href="{{route('dashboard.users.index')}}" class="nav-link {{(request()->routeIs('dashboard.users.*'))? 'active':''}}">
+                      <i class="far fa-circle nav-icon"></i>
+                      <p>{{ trans('admin.Users') }}</p>
+                    </a>
+                  </li>
+                @endif
 
-                <li class="nav-item">
-                  <a href="{{route('dashboard.roles.index')}}" class="nav-link {{( request()->routeIs('dashboard.roles.*'))? 'active':''}}">
-                    <i class="far fa-circle nav-icon"></i>
-                    <p>{{ trans('admin.Roles') }} </p>
-                  </a>
-                </li>
+                @if (auth('user')->user()->has_permission('read-roles'))
+                  <li class="nav-item">
+                    <a href="{{route('dashboard.roles.index')}}" class="nav-link {{( request()->routeIs('dashboard.roles.*'))? 'active':''}}">
+                      <i class="far fa-circle nav-icon"></i>
+                      <p>{{ trans('admin.Roles') }} </p>
+                    </a>
+                  </li>
+                @endif
               </ul>
             </li>
           @endif

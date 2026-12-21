@@ -7,7 +7,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\App;
 use Laravel\Sanctum\HasApiTokens;
 use Laratrust\Traits\LaratrustUserTrait;
 use Spatie\MediaLibrary\HasMedia;
@@ -29,6 +28,14 @@ class User extends Authenticatable implements JWTSubject, HasMedia
         'password',
         'remember_token',
     ];
+
+    /**
+     * Cached permission names for this user instance.
+     *
+     * @var array<int, string>|null
+     */
+    private $lyvoPermissionCache = null;
+
     public const profile_image = 'profile_image';
     /**
      * The attributes that should be cast.
@@ -94,6 +101,19 @@ class User extends Authenticatable implements JWTSubject, HasMedia
         return $vendor && $vendor->status === Vendor::STATUS_SUSPENDED;
     }
 
+    /**
+     * Whether the user may edit at least one section of the store profile.
+     */
+    public function canEditStore()
+    {
+        return $this->has_any_permissions([
+            'update-store',
+            'update-store-logo',
+            'update-store-phone',
+            'update-store-description',
+        ]);
+    }
+
     public function AllPermissions(){
         $rolePermissions = $this->roles()->with('permissions')->get()
             ->pluck('permissions.*.name')
@@ -105,53 +125,37 @@ class User extends Authenticatable implements JWTSubject, HasMedia
         return array_values(array_unique(array_merge($rolePermissions, $directPermissions)));
     }
 
-    public function has_permission($permission){
-        if(!app()->bound('user_permissions')){
-            App::singleton('user_permissions', function(){
-                return $this->AllPermissions();
-            });
+    /**
+     * Permissions for this user instance, cached per object.
+     */
+    private function permissionNames()
+    {
+        if ($this->lyvoPermissionCache === null) {
+            $this->lyvoPermissionCache = $this->AllPermissions();
         }
 
+        return $this->lyvoPermissionCache;
+    }
+
+    public function has_permission($permission){
         if($this->super == 1)
             return true;
-        
-        if(in_array($permission, app('user_permissions')))
-            return true;
 
-        return false;
+        return in_array($permission, $this->permissionNames());
     }
 
     public function has_any_permissions($permissions){
-        if(!app()->bound('user_permissions')){
-            App::singleton('user_permissions', function(){
-                return $this->AllPermissions();
-            });
-        }
-
         if($this->super == 1)
             return true;
-        
-        if (array_intersect(app('user_permissions'), $permissions))
-            return true;
 
-        return false;
+        return (bool) array_intersect($this->permissionNames(), $permissions);
     }
 
-    
     public function has_all_permissions($permissions){
-        if(!app()->bound('user_permissions')){
-            App::singleton('user_permissions', function(){
-                return $this->AllPermissions();
-            });
-        }
-
         if($this->super == 1)
             return true;
-        
-        if (empty(array_diff($permissions, app('user_permissions'))))
-                return true;
 
-        return false;
+        return empty(array_diff($permissions, $this->permissionNames()));
     }
 
 

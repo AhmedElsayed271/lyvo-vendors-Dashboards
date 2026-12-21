@@ -38,7 +38,10 @@ class editRequest extends FormRequest
             'can_create_products' => 'nullable|boolean',
             'can_edit_products'   => 'nullable|boolean',
             'can_delete_products' => 'nullable|boolean',
-            'can_edit_store'      => 'nullable|boolean',
+            'can_edit_store'              => 'nullable|boolean',
+            'can_edit_store_logo'         => 'nullable|boolean',
+            'can_edit_store_phone'        => 'nullable|boolean',
+            'can_edit_store_description'  => 'nullable|boolean',
         ];
     }
 }

@@ -57,13 +57,15 @@ class VendorStoreProfileTest extends TestCase
             );
         }
 
-        Permission::firstOrCreate(
-            ['name' => 'update-store'],
-            [
-                'display_name' => 'update store',
-                'description'  => 'update store',
-            ]
-        );
+        foreach (['update-store', 'update-store-logo', 'update-store-phone', 'update-store-description'] as $name) {
+            Permission::firstOrCreate(
+                ['name' => $name],
+                [
+                    'display_name' => str_replace('-', ' ', $name),
+                    'description'  => str_replace('-', ' ', $name),
+                ]
+            );
+        }
     }
 
     private function makeVendor(array $attributes = [], array $permissions = ['read-products', 'update-store'])
@@ -315,6 +317,205 @@ class VendorStoreProfileTest extends TestCase
             'user_id'       => $vendor->user_id,
             'permission_id' => Permission::where('name', 'read-products')->value('id'),
         ]);
+    }
+
+    public function test_vendor_with_only_phone_permission_can_edit_phone_only()
+    {
+        $this->putLogoFile('phone-only-logo.png');
+        [$user, $vendor] = $this->makeVendor(
+            ['logo' => 'phone-only-logo.png', 'description' => 'Original description'],
+            ['read-products', 'update-store-phone']
+        );
+
+        $form = $this->actingAs($user, 'user')->get(route('dashboard.store.edit'));
+        $form->assertOk();
+        $form->assertSee('name="phone"', false);
+        $form->assertDontSee('name="description"', false);
+        $form->assertDontSee('name="logo"', false);
+        $form->assertDontSee('name="remove_logo"', false);
+
+        $response = $this->actingAs($user, 'user')->post(route('dashboard.store.update'), [
+            'phone'       => '01111111111',
+            'description' => 'Hacked description',
+            'remove_logo' => '1',
+            'logo'        => UploadedFile::fake()->image('hacked.jpg', 100, 100),
+        ]);
+
+        $response->assertRedirect(route('dashboard.store.edit'));
+        $vendor->refresh();
+
+        $this->assertSame('01111111111', $vendor->phone);
+        $this->assertSame('Original description', $vendor->description);
+        $this->assertSame('phone-only-logo.png', $vendor->logo);
+        $this->assertFileExists(public_path('uploads/vendors/phone-only-logo.png'));
+    }
+
+    public function test_vendor_with_only_logo_permission_can_edit_logo_only()
+    {
+        [$user, $vendor] = $this->makeVendor(
+            ['logo' => null, 'phone' => '01000000000', 'description' => 'Original description'],
+            ['read-products', 'update-store-logo']
+        );
+
+        $form = $this->actingAs($user, 'user')->get(route('dashboard.store.edit'));
+        $form->assertOk();
+        $form->assertSee('name="logo"', false);
+        $form->assertDontSee('name="phone"', false);
+        $form->assertDontSee('name="description"', false);
+
+        $response = $this->actingAs($user, 'user')->post(route('dashboard.store.update'), [
+            'phone'       => '01999999999',
+            'description' => 'Hacked description',
+            'logo'        => UploadedFile::fake()->image('logo-only.jpg', 100, 100),
+        ]);
+
+        $response->assertRedirect(route('dashboard.store.edit'));
+        $vendor->refresh();
+        $this->filesToClean[] = public_path('uploads/vendors/' . $vendor->logo);
+
+        $this->assertNotNull($vendor->logo);
+        $this->assertSame('01000000000', $vendor->phone);
+        $this->assertSame('Original description', $vendor->description);
+        $this->assertFileExists(public_path('uploads/vendors/' . $vendor->logo));
+    }
+
+    public function test_vendor_with_only_description_permission_can_edit_description_only()
+    {
+        [$user, $vendor] = $this->makeVendor(
+            ['logo' => null, 'phone' => '01000000000', 'description' => 'Original description'],
+            ['read-products', 'update-store-description']
+        );
+
+        $form = $this->actingAs($user, 'user')->get(route('dashboard.store.edit'));
+        $form->assertOk();
+        $form->assertSee('name="description"', false);
+        $form->assertDontSee('name="phone"', false);
+        $form->assertDontSee('name="logo"', false);
+
+        $response = $this->actingAs($user, 'user')->post(route('dashboard.store.update'), [
+            'phone'       => '01999999999',
+            'description' => 'Updated description',
+        ]);
+
+        $response->assertRedirect(route('dashboard.store.edit'));
+        $vendor->refresh();
+
+        $this->assertSame('Updated description', $vendor->description);
+        $this->assertSame('01000000000', $vendor->phone);
+        $this->assertNull($vendor->logo);
+    }
+
+    public function test_any_single_store_permission_shows_dashboard_and_sidebar_link()
+    {
+        [$user] = $this->makeVendor([], ['read-products', 'update-store-phone']);
+
+        $dashboard = $this->actingAs($user, 'user')->get(route('dashboard.home'));
+        $dashboard->assertOk();
+        $dashboard->assertSee(route('dashboard.store.edit'), false);
+        $dashboard->assertSee(trans('admin.Edit store'));
+
+        $this->actingAs($user, 'user')
+            ->get(route('dashboard.store.edit'))
+            ->assertOk();
+    }
+
+    public function test_admin_can_assign_individual_store_permissions_and_all_option()
+    {
+        $admin = $this->makeAdmin();
+        [$vendorUser, $vendor] = $this->makeVendor([], ['read-products']);
+
+        $basePayload = [
+            'name'        => $vendor->name,
+            'email'       => $vendorUser->email,
+            'password'    => '',
+            'phone'       => $vendor->phone,
+            'description' => $vendor->description,
+            'status'      => Vendor::STATUS_ACTIVE,
+        ];
+
+        // Grant only the phone section.
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.vendors.update', $vendor->id), array_merge($basePayload, [
+                'can_edit_store_phone' => '1',
+            ]))
+            ->assertRedirect(route('dashboard.vendors.index'));
+
+        $freshUser = $vendorUser->fresh();
+        $this->assertTrue($freshUser->has_permission('update-store-phone'));
+        $this->assertFalse($freshUser->has_permission('update-store'));
+        $this->assertFalse($freshUser->has_permission('update-store-logo'));
+        $this->assertFalse($freshUser->has_permission('update-store-description'));
+
+        $form = $this->actingAs($admin, 'user')->get(route('dashboard.vendors.edit', $vendor->id));
+        $form->assertOk();
+        $form->assertSee('name="can_edit_store_phone"', false);
+        $form->assertSee('name="can_edit_store_logo"', false);
+
+        // Grant "All" option.
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.vendors.update', $vendor->id), array_merge($basePayload, [
+                'can_edit_store' => '1',
+            ]))
+            ->assertRedirect(route('dashboard.vendors.index'));
+
+        $freshUser = $vendorUser->fresh();
+        $this->assertTrue($freshUser->has_permission('update-store'));
+        $this->assertTrue($freshUser->has_permission('update-store-logo'));
+        $this->assertTrue($freshUser->has_permission('update-store-phone'));
+        $this->assertTrue($freshUser->has_permission('update-store-description'));
+
+        // Revoke all; grant logo and description only.
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.vendors.update', $vendor->id), array_merge($basePayload, [
+                'can_edit_store_logo'        => '1',
+                'can_edit_store_description' => '1',
+            ]))
+            ->assertRedirect(route('dashboard.vendors.index'));
+
+        $freshUser = $vendorUser->fresh();
+        $this->assertFalse($freshUser->has_permission('update-store'));
+        $this->assertFalse($freshUser->has_permission('update-store-phone'));
+        $this->assertTrue($freshUser->has_permission('update-store-logo'));
+        $this->assertTrue($freshUser->has_permission('update-store-description'));
+    }
+
+    public function test_admin_grants_individual_store_permission_when_creating_a_vendor()
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin, 'user')->post(route('dashboard.vendors.store'), [
+            'name'                  => 'Granular Store',
+            'email'                 => 'granular-' . uniqid() . '@test.local',
+            'password'              => 'secret123',
+            'phone'                 => '01012345678',
+            'description'           => 'Granular description',
+            'status'                => Vendor::STATUS_ACTIVE,
+            'can_edit_store_phone'  => '1',
+        ])->assertRedirect(route('dashboard.vendors.index'));
+
+        $vendor = Vendor::where('name', 'Granular Store')->firstOrFail();
+        $createdUser = $vendor->user;
+
+        $this->assertTrue($createdUser->has_permission('update-store-phone'));
+        $this->assertFalse($createdUser->has_permission('update-store'));
+        $this->assertFalse($createdUser->has_permission('update-store-logo'));
+        $this->assertFalse($createdUser->has_permission('update-store-description'));
+    }
+
+    public function test_vendor_form_has_select_all_for_product_and_store_permissions()
+    {
+        $admin = $this->makeAdmin();
+
+        $response = $this->actingAs($admin, 'user')->get(route('dashboard.vendors.create'));
+
+        $response->assertOk();
+        $response->assertSee('id="select-all-product-permissions"', false);
+        $response->assertSee('id="select-all-store-permissions"', false);
+        $response->assertSee(trans('admin.Select all'));
+        $response->assertSee('name="can_create_products"', false);
+        $response->assertSee('name="can_edit_products"', false);
+        $response->assertSee('name="can_delete_products"', false);
+        $response->assertSee('name="can_edit_store"', false);
     }
 
     public function test_non_vendor_cannot_access_store_profile_pages()

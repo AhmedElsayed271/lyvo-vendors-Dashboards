@@ -31,41 +31,13 @@
 
         @if (isset($vendorDashboard))
             @include('Dashboard.partials.vendor-dashboard', ['dashboard' => $vendorDashboard])
-        @else
-        <div class="row">
-            <div class="col-lg-3 col-6">
-                <div class="small-box">
-                    <div class="icon-chip chip-info"><i class="fas fa-bag-shopping"></i></div>
-                    <h3>150</h3>
-                    <p>New Orders</p>
-                </div>
-            </div>
-            <div class="col-lg-3 col-6">
-                <div class="small-box">
-                    <div class="icon-chip chip-success"><i class="fas fa-chart-bar"></i></div>
-                    <h3>53<sup>%</sup></h3>
-                    <p>Bounce Rate</p>
-                </div>
-            </div>
-            <div class="col-lg-3 col-6">
-                <div class="small-box">
-                    <div class="icon-chip chip-warning"><i class="fas fa-user-plus"></i></div>
-                    <h3>44</h3>
-                    <p>User Registrations</p>
-                </div>
-            </div>
-            <div class="col-lg-3 col-6">
-                <div class="small-box">
-                    <div class="icon-chip chip-danger"><i class="fas fa-chart-pie"></i></div>
-                    <h3>65</h3>
-                    <p>Unique Visitors</p>
-                </div>
-            </div>
-        </div>
-        <!-- /.row -->
+        @elseif (isset($adminDashboard))
+            @include('Dashboard.partials.admin-dashboard', ['dashboard' => $adminDashboard])
         @endif
 
-        @if (!isset($vendorDashboard) && (auth('user')->user()->has_permission('read-users') || auth('user')->user()->has_permission('read-categories') || auth('user')->user()->has_permission('read-settings')))
+        @if (!isset($vendorDashboard) && auth('user')->user()->has_any_permissions([
+            'read-users', 'read-roles', 'read-vendors', 'read-products', 'read-categories', 'read-settings',
+        ]))
             <h3 class="section-title">{{ trans('admin.Quick actions') }}</h3>
             <div class="row">
                 @if (auth('user')->user()->has_permission('read-users'))
@@ -76,11 +48,34 @@
                             <p>{{ trans('admin.Users Mangement') }}</p>
                         </a>
                     </div>
+                @endif
+
+                @if (auth('user')->user()->has_permission('read-roles'))
                     <div class="col-lg-3 col-6">
                         <a href="{{ route('dashboard.roles.index') }}" class="quick-action">
                             <div class="icon-chip chip-success"><i class="fas fa-user-shield"></i></div>
                             <h4>{{ trans('admin.Roles') }}</h4>
                             <p>{{ trans('admin.Users Mangement') }}</p>
+                        </a>
+                    </div>
+                @endif
+
+                @if (auth('user')->user()->has_permission('read-vendors'))
+                    <div class="col-lg-3 col-6">
+                        <a href="{{ route('dashboard.vendors.index') }}" class="quick-action">
+                            <div class="icon-chip chip-info"><i class="fas fa-store"></i></div>
+                            <h4>{{ trans('admin.Vendors') }}</h4>
+                            <p>{{ trans('admin.Vendors') }}</p>
+                        </a>
+                    </div>
+                @endif
+
+                @if (auth('user')->user()->has_permission('read-products'))
+                    <div class="col-lg-3 col-6">
+                        <a href="{{ route('dashboard.products.index') }}" class="quick-action">
+                            <div class="icon-chip chip-warning"><i class="fas fa-box"></i></div>
+                            <h4>{{ trans('admin.Products') }}</h4>
+                            <p>{{ trans('admin.Products') }}</p>
                         </a>
                     </div>
                 @endif

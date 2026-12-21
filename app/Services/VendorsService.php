@@ -137,8 +137,26 @@ class VendorsService
         }
 
         if ($request->boolean('can_edit_store')) {
+            // The "All" option grants every store section.
             $names[] = 'update-store';
+            $names[] = 'update-store-logo';
+            $names[] = 'update-store-phone';
+            $names[] = 'update-store-description';
+        } else {
+            if ($request->boolean('can_edit_store_logo')) {
+                $names[] = 'update-store-logo';
+            }
+
+            if ($request->boolean('can_edit_store_phone')) {
+                $names[] = 'update-store-phone';
+            }
+
+            if ($request->boolean('can_edit_store_description')) {
+                $names[] = 'update-store-description';
+            }
         }
+
+        $names = array_values(array_unique($names));
 
         $existing = Permission::whereIn('name', $names)->pluck('name')->all();
 

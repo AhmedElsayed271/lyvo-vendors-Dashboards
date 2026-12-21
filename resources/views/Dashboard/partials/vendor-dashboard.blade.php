@@ -107,7 +107,7 @@
         <div class="card h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h3 class="card-title"><i class="fas fa-store mr-1"></i> {{ trans('admin.My store') }}</h3>
-                @if (auth('user')->user()->has_permission('update-store'))
+                @if (auth('user')->user()->canEditStore())
                     <a href="{{ route('dashboard.store.edit') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen mr-1"></i> {{ trans('admin.Edit store') }}</a>
                 @endif
             </div>

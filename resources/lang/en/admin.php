@@ -368,5 +368,13 @@ return [
     'Low stock threshold help' => 'Products with quantity between 1 and this number are marked as low stock.',
     'Store permissions' => 'Store permissions',
     'Edit store profile' => 'Edit store profile',
+    'All store permissions' => 'All store permissions',
+    'Edit store logo' => 'Edit store logo',
+    'Edit store phone' => 'Edit store phone',
+    'Edit store description' => 'Edit store description',
+    'Read only' => 'Read only',
+    'Select all' => 'Select all',
+    'Select all permissions' => 'Select all permissions',
+    'Staff users' => 'Staff users',
 ];
 

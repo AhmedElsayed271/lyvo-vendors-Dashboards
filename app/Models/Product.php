@@ -15,13 +15,19 @@ class Product extends Model
     public $guarded = [];
 
     protected $casts = [
-        'price'    => 'float',
-        'quantity' => 'integer',
-        'status'   => 'integer',
+        'price'       => 'float',
+        'quantity'    => 'integer',
+        'status'      => 'integer',
+        'sale_status' => 'integer',
+        'variants'    => 'integer',
+        'sort_index'  => 'integer',
     ];
 
     public const STATUS_ACTIVE = 1;
     public const STATUS_INACTIVE = 0;
+
+    public const SALE_STATUS_NOT_ON_SALE = 0;
+    public const SALE_STATUS_ON_SALE = 1;
 
     //relations
     public function vendor()

@@ -359,5 +359,13 @@ return [
     'Low stock threshold help' => 'المنتجات التي تكون كميتها بين 1 وهذا الرقم تُحسب كمخزون منخفض.',
     'Store permissions' => 'صلاحيات المتجر',
     'Edit store profile' => 'تعديل بيانات المتجر',
+    'All store permissions' => 'كل صلاحيات المتجر',
+    'Edit store logo' => 'تعديل لوجو المتجر',
+    'Edit store phone' => 'تعديل هاتف المتجر',
+    'Edit store description' => 'تعديل وصف المتجر',
+    'Read only' => 'للقراءة فقط',
+    'Select all' => 'تحديد الكل',
+    'Select all permissions' => 'تحديد كل الصلاحيات',
+    'Staff users' => 'موظفو الإدارة',
 ];
 

@@ -12,6 +12,9 @@ return [
         'vendors' => ['read', 'create', 'update', 'delete'],
         'products' => ['read', 'create', 'update', 'delete'],
         'store' => ['update'],
+        'store-logo' => ['update'],
+        'store-phone' => ['update'],
+        'store-description' => ['update'],
         'settings' => ['read', 'update'],
     ],
 ];

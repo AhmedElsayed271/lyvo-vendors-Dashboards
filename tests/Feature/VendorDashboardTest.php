@@ -307,6 +307,11 @@ class VendorDashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertViewMissing('vendorDashboard');
-        $response->assertSee('New Orders');
+        $response->assertViewHas('adminDashboard');
+        $response->assertSee(trans('admin.Vendors'));
+        $response->assertSee(trans('admin.Products'));
+        $response->assertSee(trans('admin.Staff users'));
+        $response->assertDontSee(trans('admin.My products'));
+        $response->assertDontSee('New Orders');
     }
 }
