@@ -87,10 +87,6 @@ class ProductController extends Controller
             $query->where('quantity', '<=', (int) $request->quantity_max);
         }
 
-        if ($request->filled('status') && in_array((string) $request->status, ['0', '1'], true)) {
-            $query->where('status', (int) $request->status);
-        }
-
         if ($request->filled('missing')) {
             switch ($request->missing) {
                 case 'image':
@@ -116,6 +112,17 @@ class ProductController extends Controller
             }
         }
 
+        $statsQuery = clone $query;
+        $stats = [
+            'all'    => (clone $statsQuery)->count(),
+            'active' => (clone $statsQuery)->where('status', Product::STATUS_ACTIVE)->count(),
+            'draft'  => (clone $statsQuery)->where('status', Product::STATUS_INACTIVE)->count(),
+        ];
+
+        if ($request->filled('status') && in_array((string) $request->status, ['0', '1'], true)) {
+            $query->where('status', (int) $request->status);
+        }
+
         $products = $query->latest()->paginate(12)->withQueryString();
 
         $vendors = $user->isVendor() ? collect() : Vendor::orderBy('name')->get();
@@ -123,6 +130,7 @@ class ProductController extends Controller
         return view('Dashboard.products.index')->with([
             'products' => $products,
             'vendors'  => $vendors,
+            'stats'    => $stats,
         ]);
     }
 
@@ -155,12 +163,18 @@ class ProductController extends Controller
         $product = DB::transaction(function () use ($request, $user, $vendorId) {
             $product = Product::create([
                 'vendor_id'   => $vendorId,
+                'customer'    => $request->input('customer'),
                 'sku'         => $request->sku,
                 'title'       => $request->title,
                 'description' => $request->description,
+                'type'        => $request->input('type'),
                 'price'       => $request->price,
+                'currency'    => $request->filled('currency') ? $request->currency : 'EGP',
                 'quantity'    => $request->quantity,
                 'status'      => $request->filled('status') ? (int) $request->status : Product::STATUS_ACTIVE,
+                'sale_status' => $request->filled('sale_status') ? (int) $request->sale_status : Product::SALE_STATUS_NOT_ON_SALE,
+                'variants'    => $request->filled('variants') ? (int) $request->variants : 0,
+                'sort_index'  => $request->filled('sort_index') ? (int) $request->sort_index : 0,
                 'created_by'  => $user->id,
             ]);
 
@@ -439,6 +453,30 @@ class ProductController extends Controller
 
             if ($request->filled('status')) {
                 $product->status = (int) $request->status;
+            }
+
+            if ($request->has('customer')) {
+                $product->customer = $request->input('customer');
+            }
+
+            if ($request->has('type')) {
+                $product->type = $request->input('type');
+            }
+
+            if ($request->filled('sale_status')) {
+                $product->sale_status = (int) $request->sale_status;
+            }
+
+            if ($request->filled('variants')) {
+                $product->variants = (int) $request->variants;
+            }
+
+            if ($request->filled('currency')) {
+                $product->currency = $request->currency;
+            }
+
+            if ($request->filled('sort_index')) {
+                $product->sort_index = (int) $request->sort_index;
             }
 
             if (!$user->isVendor() && $request->filled('vendor_id')) {

@@ -56,6 +56,12 @@ class editRequest extends FormRequest
             'price'         => 'required|numeric|min:0',
             'quantity'      => 'required|integer|min:0',
             'status'        => 'nullable|in:0,1',
+            'customer'      => 'nullable|string|max:255',
+            'type'          => 'nullable|string|max:100',
+            'sale_status'   => 'nullable|in:0,1',
+            'variants'      => 'nullable|in:0,1',
+            'currency'      => 'nullable|string|max:10',
+            'sort_index'    => 'nullable|integer|min:0',
             'vendor_id'     => [
                 'nullable',
                 'exists:vendors,id',

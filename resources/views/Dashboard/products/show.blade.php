@@ -248,6 +248,18 @@
                         </div>
                     @endif
 
+                    @if ($data->customer)
+                        <div class="mb-2">
+                            <strong>{{ trans('admin.Customer') }}:</strong> {{ $data->customer }}
+                        </div>
+                    @endif
+
+                    @if ($data->type)
+                        <div class="mb-2">
+                            <strong>{{ trans('admin.Type') }}:</strong> {{ $data->type }}
+                        </div>
+                    @endif
+
                     @if ($data->parentCollections->count())
                         <div class="mb-2">
                             <strong>{{ trans('admin.Parent Collections') }}:</strong>
@@ -271,9 +283,20 @@
 
                     <div class="d-flex flex-wrap align-items-center justify-content-between">
                         <div class="product-detail-price">
-                            {{ number_format($data->price, 2) }} <small>{{ trans('admin.Currency') }}</small>
+                            {{ number_format($data->price, 2) }} <small>{{ $data->currency ?: trans('admin.Currency') }}</small>
                         </div>
-                        <div>{!! $data->statusBadge() !!} {!! $data->quantityBadge() !!}</div>
+                        <div>
+                            {!! $data->statusBadge() !!} {!! $data->quantityBadge() !!}
+                            @if ((int) $data->sale_status === \App\Models\Product::SALE_STATUS_ON_SALE)
+                                <span class="badge badge-info">{{ trans('admin.On sale') }}</span>
+                            @else
+                                <span class="badge badge-secondary">{{ trans('admin.Not on sale') }}</span>
+                            @endif
+                            @if ((int) $data->variants === 1)
+                                <span class="badge badge-primary">{{ trans('admin.Has variants') }}</span>
+                            @endif
+                            <span class="badge badge-light border">{{ trans('admin.Sort by Index') }}: {{ (int) $data->sort_index }}</span>
+                        </div>
                     </div>
 
                     <a href="{{ route('dashboard.products.index') }}" class="btn btn-secondary mt-4">

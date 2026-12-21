@@ -49,6 +49,122 @@
         right: 10px;
         z-index: 2;
     }
+    .product-select-wrap {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 3;
+        background: #fff;
+        border-radius: 6px;
+        padding: 4px 6px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+        cursor: pointer;
+        margin: 0;
+    }
+    .product-select-wrap input {
+        cursor: pointer;
+        margin: 0;
+        width: 16px;
+        height: 16px;
+        vertical-align: middle;
+    }
+
+    /* Stats cards */
+    .product-stats-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-bottom: 14px;
+    }
+    .product-stat-card {
+        flex: 1 1 210px;
+        background: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 12px;
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .product-stat-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+    .product-stat-icon.stat-all { background: #eef1f5; color: #495057; }
+    .product-stat-icon.stat-active { background: #e6f7ee; color: #1e9e5a; }
+    .product-stat-icon.stat-draft { background: #e8f4f8; color: #3b7d99; }
+    .product-stat-icon.stat-chosen { background: #fdf6e3; color: #c79a2e; }
+    .product-stat-label {
+        color: #6c757d;
+        font-size: 13px;
+        line-height: 1.2;
+    }
+    .product-stat-value {
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1.2;
+        color: #212529;
+    }
+
+    /* Toolbar */
+    .product-toolbar {
+        background: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .product-search-form {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1;
+        flex-wrap: wrap;
+    }
+    .product-search-input {
+        position: relative;
+        flex: 1 1 260px;
+    }
+    .product-search-input .product-search-btn {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 40px;
+        border: 0;
+        background: transparent;
+        color: #212529;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+        z-index: 2;
+    }
+    .product-search-input input {
+        padding-left: 40px;
+        border-radius: 10px;
+        height: 42px;
+    }
+    .product-toolbar .btn {
+        height: 42px;
+        border-radius: 10px;
+    }
+    .product-view-toggle .btn.active {
+        background: #e9ecef;
+        color: #212529;
+        border-color: #ced4da;
+    }
+
     .product-card-body {
         padding: 14px 16px 16px;
         display: flex;
@@ -88,6 +204,24 @@
     .product-actions .btn {
         margin-left: 4px;
     }
+    .product-list-thumb {
+        width: 46px;
+        height: 46px;
+        object-fit: cover;
+        border-radius: 8px;
+        background: #f4f6f9;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #b5bcc4;
+    }
+    .product-table-view table {
+        margin-bottom: 0;
+    }
+    .product-table-view th,
+    .product-table-view td {
+        vertical-align: middle;
+    }
     /* Let the price and the action buttons wrap instead of overflowing
        on narrow (mobile) screens. */
     @media (max-width: 575.98px) {
@@ -119,8 +253,73 @@
     </div>
     <!-- /.content-header -->
 
+    <section class="content">
+        <div class="product-stats-row">
+            <div class="product-stat-card">
+                <div class="product-stat-icon stat-all"><i class="fas fa-box"></i></div>
+                <div>
+                    <div class="product-stat-label">{{ trans('admin.All Products') }}</div>
+                    <div class="product-stat-value">{{ $stats['all'] }}</div>
+                </div>
+            </div>
+            <div class="product-stat-card">
+                <div class="product-stat-icon stat-active"><i class="far fa-eye"></i></div>
+                <div>
+                    <div class="product-stat-label">{{ trans('admin.Active on page') }}</div>
+                    <div class="product-stat-value">{{ $stats['active'] }}</div>
+                </div>
+            </div>
+            <div class="product-stat-card">
+                <div class="product-stat-icon stat-draft"><i class="fas fa-list-ul"></i></div>
+                <div>
+                    <div class="product-stat-label">{{ trans('admin.Draft on page') }}</div>
+                    <div class="product-stat-value">{{ $stats['draft'] }}</div>
+                </div>
+            </div>
+            <div class="product-stat-card">
+                <div class="product-stat-icon stat-chosen"><i class="far fa-check-square"></i></div>
+                <div>
+                    <div class="product-stat-label">{{ trans('admin.Chosen Products') }}</div>
+                    <div class="product-stat-value" id="chosen-products-count">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="product-toolbar">
+            <form method="get" action="{{ route('dashboard.products.index') }}" class="product-search-form">
+                @foreach (request()->except(['title', 'page']) as $key => $value)
+                    @if (is_scalar($value))
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+                <div class="product-search-input">
+                    <button type="submit" class="product-search-btn" title="{{ trans('admin.Search...') }}">
+                        <i class="fas fa-search"></i>
+                    </button>
+                    <input type="text" name="title" value="{{ request('title') }}" class="form-control"
+                        placeholder="{{ trans('admin.Search...') }}">
+                </div>
+                <button type="button" id="toggle-products-filter" class="btn btn-outline-secondary">
+                    <i class="fas fa-filter"></i> {{ trans('admin.Filters') }}
+                </button>
+                <div class="btn-group product-view-toggle" role="group">
+                    <button type="button" class="btn btn-outline-secondary active" data-product-view="grid"
+                        title="{{ trans('admin.Grid view') }}">
+                        <i class="fas fa-th-large"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-product-view="list"
+                        title="{{ trans('admin.List view') }}">
+                        <i class="fas fa-list"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </section>
+
     <!--start filter-->
-    @include('Dashboard.products.filter')
+    <div id="products-filter-panel">
+        @include('Dashboard.products.filter')
+    </div>
     <!--end filter-->
 
     <section class="content">
@@ -147,7 +346,7 @@
             </div>
             <div class="card-body">
                 @if ($products->count())
-                    <div class="row">
+                    <div class="row product-grid-view" id="product-grid-view">
                         @foreach ($products as $product)
                             @php
                                 $productTitle = $product->localizedTitle();
@@ -156,6 +355,9 @@
                             <div class="col-xl-3 col-lg-4 col-md-6 col-sm-6 mb-4">
                                 <div class="product-card">
                                     <div class="product-card-img">
+                                        <label class="product-select-wrap" title="{{ trans('admin.Select product') }}">
+                                            <input type="checkbox" class="product-select" value="{{ $product->id }}">
+                                        </label>
                                         @if ($product->getImageUrl())
                                             <img src="{{ $product->getImageUrl() }}" alt="{{ $productTitle }}">
                                         @else
@@ -212,6 +414,71 @@
                         @endforeach
                     </div>
 
+                    <div class="product-table-view" id="product-table-view" style="display: none;">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 36px;">
+                                            <input type="checkbox" id="select-all-products" title="{{ trans('admin.Select all') }}">
+                                        </th>
+                                        <th>{{ trans('admin.Images') }}</th>
+                                        <th>{{ trans('admin.Title') }}</th>
+                                        <th>{{ trans('admin.Vendor') }}</th>
+                                        <th>{{ trans('admin.SKU') }}</th>
+                                        <th>{{ trans('admin.Price') }}</th>
+                                        <th>{{ trans('admin.Quantity') }}</th>
+                                        <th>{{ trans('admin.Status') }}</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($products as $product)
+                                        @php
+                                            $productTitle = $product->localizedTitle();
+                                        @endphp
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" class="product-select" value="{{ $product->id }}">
+                                            </td>
+                                            <td>
+                                                @if ($product->getImageUrl())
+                                                    <img src="{{ $product->getImageUrl() }}" alt="{{ $productTitle }}" class="product-list-thumb">
+                                                @else
+                                                    <span class="product-list-thumb"><i class="fas fa-image"></i></span>
+                                                @endif
+                                            </td>
+                                            <td>
+                                                <strong>{{ $productTitle }}</strong>
+                                            </td>
+                                            <td>{{ $product->vendor ? $product->vendor->name : '' }}</td>
+                                            <td>{{ $product->sku }}</td>
+                                            <td>{{ number_format($product->price, 2) }}</td>
+                                            <td>{!! $product->quantityBadge() !!}</td>
+                                            <td>{!! $product->statusBadge() !!}</td>
+                                            <td class="text-right text-nowrap">
+                                                <a class="btn btn-sm btn-info" href="{{ route('dashboard.products.show', $product->id) }}" title="{{ trans('admin.Show') }}">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                                @if (auth('user')->user()->has_permission('update-products'))
+                                                    <a class="btn btn-sm btn-primary" href="{{ route('dashboard.products.edit', $product->id) }}" title="{{ trans('admin.Edit') }}">
+                                                        <i class="fas fa-pen"></i>
+                                                    </a>
+                                                @endif
+                                                @if (auth('user')->user()->has_permission('delete-products'))
+                                                    <a class="btn btn-sm btn-danger delete-popup" href="#" data-toggle="modal" data-target="#modal-default"
+                                                        data-url="{{ route('dashboard.products.destroy', $product->id) }}" title="{{ trans('admin.Delete') }}">
+                                                        <i class="fas fa-trash"></i>
+                                                    </a>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <div class="d-flex justify-content-center">
                         {{ $products->links() }}
                     </div>
@@ -224,4 +491,68 @@
             </div>
         </div>
     </section>
+@endsection
+
+@section('script')
+<script>
+(function () {
+    var chosenCount = document.getElementById('chosen-products-count');
+    var gridView = document.getElementById('product-grid-view');
+    var tableView = document.getElementById('product-table-view');
+    var selectAll = document.getElementById('select-all-products');
+
+    function updateChosenCount() {
+        if (!chosenCount) return;
+        chosenCount.textContent = document.querySelectorAll('.product-select:checked').length;
+    }
+
+    document.addEventListener('change', function (event) {
+        if (event.target.classList && event.target.classList.contains('product-select')) {
+            updateChosenCount();
+            if (selectAll) {
+                selectAll.checked = document.querySelectorAll('.product-select').length > 0
+                    && document.querySelectorAll('.product-select:checked').length === document.querySelectorAll('.product-select').length;
+            }
+        }
+    });
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function () {
+            Array.prototype.forEach.call(document.querySelectorAll('.product-select'), function (checkbox) {
+                checkbox.checked = selectAll.checked;
+            });
+            updateChosenCount();
+        });
+    }
+
+    var filterButton = document.getElementById('toggle-products-filter');
+    var filterPanel = document.querySelector('#products-filter-panel .card');
+
+    if (filterButton && filterPanel) {
+        filterButton.addEventListener('click', function () {
+            filterPanel.classList.toggle('collapsed-card');
+            filterButton.classList.toggle('active');
+        });
+    }
+
+    var viewButtons = document.querySelectorAll('[data-product-view]');
+
+    function applyView(view) {
+        if (!gridView || !tableView) return;
+        gridView.style.display = view === 'list' ? 'none' : '';
+        tableView.style.display = view === 'list' ? '' : 'none';
+        Array.prototype.forEach.call(viewButtons, function (button) {
+            button.classList.toggle('active', button.getAttribute('data-product-view') === view);
+        });
+    }
+
+    Array.prototype.forEach.call(viewButtons, function (button) {
+        button.addEventListener('click', function () {
+            applyView(button.getAttribute('data-product-view'));
+        });
+    });
+
+    updateChosenCount();
+})();
+</script>
 @endsection

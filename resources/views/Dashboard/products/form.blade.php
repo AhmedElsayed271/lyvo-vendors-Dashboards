@@ -69,6 +69,91 @@
             </div>
         </div>
 
+        <div class="col-lg-6">
+            @include('components.form.input', [
+                'class' => 'form-control',
+                'name' => 'customer',
+                'value' => isset($data) ? $data->customer : old('customer'),
+                'label' => trans('admin.Customer'),
+            ])
+            @error('customer')
+                <span class="invalid-feedback d-block">{{ $message }}</span>
+            @enderror
+        </div>
+
+        <div class="col-lg-6">
+            @include('components.form.input', [
+                'class' => 'form-control',
+                'name' => 'type',
+                'value' => isset($data) ? $data->type : old('type'),
+                'label' => trans('admin.Type'),
+            ])
+            @error('type')
+                <span class="invalid-feedback d-block">{{ $message }}</span>
+            @enderror
+        </div>
+
+        <div class="col-lg-6">
+            <div class="form-group">
+                <label>{{ trans('admin.Currency code') }}</label>
+                @php
+                    $selectedCurrency = old('currency', $data->currency ?? 'EGP');
+                    $currencies = ['EGP', 'USD', 'EUR', 'SAR', 'AED'];
+                    if ($selectedCurrency && !in_array($selectedCurrency, $currencies, true)) {
+                        $currencies[] = $selectedCurrency;
+                    }
+                @endphp
+                <select name="currency" class="form-control">
+                    @foreach ($currencies as $currency)
+                        <option value="{{ $currency }}" {{ $selectedCurrency === $currency ? 'selected' : '' }}>{{ $currency }}</option>
+                    @endforeach
+                </select>
+                @error('currency')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="form-group">
+                <label>{{ trans('admin.Sale Status') }}</label>
+                <select name="sale_status" class="form-control">
+                    <option value="0" {{ (int) old('sale_status', $data->sale_status ?? 0) === 0 ? 'selected' : '' }}>{{ trans('admin.Not on sale') }}</option>
+                    <option value="1" {{ (int) old('sale_status', $data->sale_status ?? 0) === 1 ? 'selected' : '' }}>{{ trans('admin.On sale') }}</option>
+                </select>
+                @error('sale_status')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="form-group">
+                <label>{{ trans('admin.Variants') }}</label>
+                <select name="variants" class="form-control">
+                    <option value="0" {{ (int) old('variants', $data->variants ?? 0) === 0 ? 'selected' : '' }}>{{ trans('admin.No variants') }}</option>
+                    <option value="1" {{ (int) old('variants', $data->variants ?? 0) === 1 ? 'selected' : '' }}>{{ trans('admin.Has variants') }}</option>
+                </select>
+                @error('variants')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            @include('components.form.input', [
+                'type' => 'number',
+                'class' => 'form-control',
+                'attribute' => 'min=0',
+                'name' => 'sort_index',
+                'value' => isset($data) ? $data->sort_index : old('sort_index', 0),
+                'label' => trans('admin.Sort by Index'),
+            ])
+            @error('sort_index')
+                <span class="invalid-feedback d-block">{{ $message }}</span>
+            @enderror
+        </div>
+
         <div class="col-lg-12">
             <div class="form-group">
                 <label>{{ trans('admin.Parent Collections') }}</label>
