@@ -160,6 +160,49 @@ class ProductFieldsTest extends TestCase
         });
     }
 
+    public function test_long_product_titles_are_accepted_from_form_and_import()
+    {
+        $admin = $this->makeAdmin();
+        [, $vendor] = $this->makeVendor();
+
+        $longTitle = str_repeat('A', 300);
+        $longTitleAr = str_repeat('ع', 280);
+
+        $this->actingAs($admin, 'user')
+            ->post(route('dashboard.products.store'), [
+                'vendor_id'  => $vendor->id,
+                'sku'        => 'LONG-001',
+                'title'      => $longTitle,
+                'title_ar'   => $longTitleAr,
+                'price'      => '20',
+                'quantity'   => '2',
+            ])
+            ->assertRedirect(route('dashboard.products.index'));
+
+        $product = Product::where('sku', 'LONG-001')->firstOrFail();
+        $this->assertSame($longTitle, $product->title);
+        $this->assertSame($longTitleAr, $product->translationFor('ar')->title);
+
+        $this->actingAs($admin, 'user')
+            ->postJson(route('dashboard.products.import.store'), [
+                'vendor_id' => $vendor->id,
+                'rows'      => [
+                    [
+                        'sku'       => 'LONG-002',
+                        'title'     => $longTitle,
+                        'title_ar'  => $longTitleAr,
+                        'price'     => '15',
+                        'quantity'  => '1',
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson(['created' => 1, 'failed' => 0]);
+
+        $imported = Product::where('sku', 'LONG-002')->firstOrFail();
+        $this->assertSame($longTitleAr, $imported->translationFor('ar')->title);
+    }
+
     public function test_search_in_toolbar_filters_products_by_title()
     {
         $admin = $this->makeAdmin();

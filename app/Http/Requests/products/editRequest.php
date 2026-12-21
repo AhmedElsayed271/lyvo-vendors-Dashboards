@@ -49,8 +49,8 @@ class editRequest extends FormRequest
                     ->where('vendor_id', $vendorId)
                     ->ignore($productId),
             ],
-            'title'         => 'required|string|max:255',
-            'title_ar'      => 'nullable|string|max:255',
+            'title'         => 'required|string|max:1000',
+            'title_ar'      => 'nullable|string|max:1000',
             'description'   => 'nullable|string',
             'description_ar'=> 'nullable|string',
             'price'         => 'required|numeric|min:0',
