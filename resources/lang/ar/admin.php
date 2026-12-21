@@ -317,5 +317,47 @@ return [
     ':field must be a whole number greater than or equal to 0.' => ':field يجب أن يكون عددًا صحيحًا أكبر من أو يساوي 0.',
     'Invalid value for :field: allowed values are Active and Draft.' => 'قيمة غير صالحة لـ :field: القيم المسموحة Active أو Draft.',
     'Duplicate :field :value (first seen on row :first).' => 'قيمة مكررة لـ :field: :value (أول ظهور في الصف :first).',
+
+    // Vendor dashboard
+    'My products' => 'منتجاتي',
+    'Active products' => 'منتجات نشطة',
+    'Inactive products' => 'منتجات غير نشطة',
+    'Out of stock' => 'غير متوفر',
+    'Low stock' => 'مخزون منخفض',
+    'Needs attention' => 'يحتاج انتباه',
+    'Products missing images' => 'منتجات بدون صور',
+    'Products missing Arabic translation' => 'منتجات بدون ترجمة عربية',
+    'Products missing SKU' => 'منتجات بدون كود SKU',
+    'Products with zero price' => 'منتجات بسعر صفر',
+    'My store' => 'متجري',
+    'Inventory value' => 'قيمة المخزون',
+    'Unread notifications' => 'إشعارات غير مقروءة',
+    'Store profile is incomplete' => 'ملف المتجر غير مكتمل',
+    'Latest imports' => 'أحدث عمليات الاستيراد',
+    'No imports yet' => 'لا توجد عمليات استيراد بعد',
+    'Create a new product' => 'أضف منتجًا جديدًا',
+    'Import products from a file' => 'استورد منتجات من ملف',
+    'Upload product images by SKU' => 'ارفع صور المنتجات باستخدام الـ SKU',
+    'Manage your products' => 'إدارة منتجاتك',
+    'Missing image' => 'بدون صورة',
+    'Missing Arabic translation' => 'بدون ترجمة عربية',
+    'Missing SKU' => 'بدون SKU',
+    'Zero price' => 'سعر صفر',
+
+    // Vendors list stats
+    'Visible' => 'ظاهر',
+    'Hidden' => 'مخفي',
+    'With phone' => 'لديه هاتف',
+    'Without phone' => 'بدون هاتف',
+    'Phone status' => 'حالة الهاتف',
+
+    // Store profile & low stock threshold
+    'Store profile' => 'بيانات المتجر',
+    'Edit store' => 'تعديل المتجر',
+    'Remove logo' => 'إزالة اللوجو',
+    'Low stock threshold' => 'حد المخزون المنخفض',
+    'Low stock threshold help' => 'المنتجات التي تكون كميتها بين 1 وهذا الرقم تُحسب كمخزون منخفض.',
+    'Store permissions' => 'صلاحيات المتجر',
+    'Edit store profile' => 'تعديل بيانات المتجر',
 ];
 

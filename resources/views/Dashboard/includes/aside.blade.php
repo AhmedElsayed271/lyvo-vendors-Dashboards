@@ -39,6 +39,17 @@
             </a>
           </li>
 
+          @if (auth('user')->user()->isVendor() && auth('user')->user()->has_permission('update-store'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.store.edit')}}" class="nav-link {{request()->routeIs('dashboard.store.*')? 'active':''}}">
+                <i class="nav-icon fas fa-store"></i>
+                <p>
+                  {{ trans('admin.My store') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
           {{-- menu-open --}}
           @if (auth('user')->user()->has_permission('read-users'))
             <li class="nav-item {{(request()->routeIs('dashboard.users.*') || request()->routeIs('dashboard.roles.*'))? 'menu-open':''}}">

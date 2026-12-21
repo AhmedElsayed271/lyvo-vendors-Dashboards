@@ -136,6 +136,10 @@ class VendorsService
             $names[] = 'delete-products';
         }
 
+        if ($request->boolean('can_edit_store')) {
+            $names[] = 'update-store';
+        }
+
         $existing = Permission::whereIn('name', $names)->pluck('name')->all();
 
         $user->syncPermissions($existing);

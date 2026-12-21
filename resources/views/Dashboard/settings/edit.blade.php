@@ -70,6 +70,18 @@
                                     @enderror
                                 </div>
                             </div>
+
+                            <div class="col-lg-6">
+                                @include('components.form.input', [
+                                    'type' => 'number',
+                                    'class' => 'form-control',
+                                    'name' => 'low_stock_threshold',
+                                    'label' => trans('admin.Low stock threshold'),
+                                    'value' => isset($data) && $data->low_stock_threshold !== null ? $data->low_stock_threshold : old('low_stock_threshold', 5),
+                                    'attribute' => 'min="0" step="1"',
+                                ])
+                                <small class="form-text text-muted">{{ trans('admin.Low stock threshold help') }}</small>
+                            </div>
                         </div>
                     </div>
                     <!-- /.card-body -->

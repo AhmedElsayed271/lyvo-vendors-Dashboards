@@ -11,5 +11,7 @@ return [
         'parent-collections' => ['read', 'create', 'update', 'delete'],
         'vendors' => ['read', 'create', 'update', 'delete'],
         'products' => ['read', 'create', 'update', 'delete'],
+        'store' => ['update'],
+        'settings' => ['read', 'update'],
     ],
 ];

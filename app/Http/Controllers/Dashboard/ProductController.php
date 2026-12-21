@@ -87,6 +87,35 @@ class ProductController extends Controller
             $query->where('quantity', '<=', (int) $request->quantity_max);
         }
 
+        if ($request->filled('status') && in_array((string) $request->status, ['0', '1'], true)) {
+            $query->where('status', (int) $request->status);
+        }
+
+        if ($request->filled('missing')) {
+            switch ($request->missing) {
+                case 'image':
+                    $query->where(function ($sub) {
+                        $sub->whereNull('image')->orWhere('image', '');
+                    })->whereDoesntHave('images');
+                    break;
+                case 'translation':
+                    $query->whereDoesntHave('translations', function ($sub) {
+                        $sub->where('locale', 'ar')
+                            ->whereNotNull('title')
+                            ->where('title', '<>', '');
+                    });
+                    break;
+                case 'sku':
+                    $query->where(function ($sub) {
+                        $sub->whereNull('sku')->orWhere('sku', '');
+                    });
+                    break;
+                case 'price':
+                    $query->where('price', '<=', 0);
+                    break;
+            }
+        }
+
         $products = $query->latest()->paginate(12)->withQueryString();
 
         $vendors = $user->isVendor() ? collect() : Vendor::orderBy('name')->get();

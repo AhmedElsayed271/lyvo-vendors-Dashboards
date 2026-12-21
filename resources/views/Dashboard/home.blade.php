@@ -29,6 +29,9 @@
             <img src="{{ auth('user')->user()->getImage() }}" class="welcome-avatar" alt="{{ auth('user')->user()->name }}">
         </div>
 
+        @if (isset($vendorDashboard))
+            @include('Dashboard.partials.vendor-dashboard', ['dashboard' => $vendorDashboard])
+        @else
         <div class="row">
             <div class="col-lg-3 col-6">
                 <div class="small-box">
@@ -60,8 +63,9 @@
             </div>
         </div>
         <!-- /.row -->
+        @endif
 
-        @if (auth('user')->user()->has_permission('read-users') || auth('user')->user()->has_permission('read-categories') || auth('user')->user()->has_permission('read-settings'))
+        @if (!isset($vendorDashboard) && (auth('user')->user()->has_permission('read-users') || auth('user')->user()->has_permission('read-categories') || auth('user')->user()->has_permission('read-settings')))
             <h3 class="section-title">{{ trans('admin.Quick actions') }}</h3>
             <div class="row">
                 @if (auth('user')->user()->has_permission('read-users'))

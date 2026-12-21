@@ -30,7 +30,7 @@
               ])
             </div>
 
-            <div class="col-lg-3">
+            <div class="col-lg-2">
               @include('components.form.input', [
                   'class' => 'form-control',
                   'name' => 'phone',
@@ -39,13 +39,24 @@
               ])
             </div>
 
-            <div class="col-lg-3">
+            <div class="col-lg-2">
               <div class="form-group">
                 <label>{{ trans('admin.Status') }}</label>
                 <select class="form-control" name="status" id="status" style="width: 100%;">
                   <option value="">{{ trans('admin.Select') }}</option>
                   <option value="active" @if (request('status') == 'active') selected @endif>{{ trans('admin.active') }}</option>
                   <option value="suspended" @if (request('status') == 'suspended') selected @endif>{{ trans('admin.suspended') }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="col-lg-2">
+              <div class="form-group">
+                <label>{{ trans('admin.Phone status') }}</label>
+                <select class="form-control" name="has_phone" id="has_phone" style="width: 100%;">
+                  <option value="">{{ trans('admin.All') }}</option>
+                  <option value="1" @if ((string) request('has_phone') === '1') selected @endif>{{ trans('admin.With phone') }}</option>
+                  <option value="0" @if ((string) request('has_phone') === '0') selected @endif>{{ trans('admin.Without phone') }}</option>
                 </select>
               </div>
             </div>

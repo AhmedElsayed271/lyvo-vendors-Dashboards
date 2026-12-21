@@ -12,6 +12,7 @@ use App\Http\Controllers\Dashboard\ProductController;
 use App\Http\Controllers\Dashboard\ProfileController;
 use App\Http\Controllers\Dashboard\RoleController;
 use App\Http\Controllers\Dashboard\SettingController;
+use App\Http\Controllers\Dashboard\StoreController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\VendorController;
 use App\Models\Setting;
@@ -139,6 +140,11 @@ Route::group(
                     Route::post('{id}/edit', [ProductController::class, 'update'])->name('update');
                     Route::get('{id}/destroy', [ProductController::class, 'destroy'])->name('destroy');
                     Route::get('{id}', [ProductController::class, 'show'])->name('show');
+                });
+
+                Route::group(['prefix' => 'store', 'as'=>'store.'],function(){
+                    Route::get('/', [StoreController::class, 'edit'])->name('edit');
+                    Route::post('/', [StoreController::class, 'update'])->name('update');
                 });
 
                 Route::group(['prefix' => 'settings', 'as'=>'settings.'],function(){

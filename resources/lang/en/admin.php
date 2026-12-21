@@ -326,5 +326,47 @@ return [
     ':field must be a whole number greater than or equal to 0.' => ':field must be a whole number greater than or equal to 0.',
     'Invalid value for :field: allowed values are Active and Draft.' => 'Invalid value for :field: allowed values are Active and Draft.',
     'Duplicate :field :value (first seen on row :first).' => 'Duplicate :field :value (first seen on row :first).',
+
+    // Vendor dashboard
+    'My products' => 'My products',
+    'Active products' => 'Active products',
+    'Inactive products' => 'Inactive products',
+    'Out of stock' => 'Out of stock',
+    'Low stock' => 'Low stock',
+    'Needs attention' => 'Needs attention',
+    'Products missing images' => 'Products missing images',
+    'Products missing Arabic translation' => 'Products missing Arabic translation',
+    'Products missing SKU' => 'Products missing SKU',
+    'Products with zero price' => 'Products with zero price',
+    'My store' => 'My store',
+    'Inventory value' => 'Inventory value',
+    'Unread notifications' => 'Unread notifications',
+    'Store profile is incomplete' => 'Store profile is incomplete',
+    'Latest imports' => 'Latest imports',
+    'No imports yet' => 'No imports yet',
+    'Create a new product' => 'Create a new product',
+    'Import products from a file' => 'Import products from a file',
+    'Upload product images by SKU' => 'Upload product images by SKU',
+    'Manage your products' => 'Manage your products',
+    'Missing image' => 'Missing image',
+    'Missing Arabic translation' => 'Missing Arabic translation',
+    'Missing SKU' => 'Missing SKU',
+    'Zero price' => 'Zero price',
+
+    // Vendors list stats
+    'Visible' => 'Visible',
+    'Hidden' => 'Hidden',
+    'With phone' => 'With phone',
+    'Without phone' => 'Without phone',
+    'Phone status' => 'Phone status',
+
+    // Store profile & low stock threshold
+    'Store profile' => 'Store profile',
+    'Edit store' => 'Edit store',
+    'Remove logo' => 'Remove logo',
+    'Low stock threshold' => 'Low stock threshold',
+    'Low stock threshold help' => 'Products with quantity between 1 and this number are marked as low stock.',
+    'Store permissions' => 'Store permissions',
+    'Edit store profile' => 'Edit store profile',
 ];
 

@@ -19,6 +19,40 @@
     </div>
     <!-- /.content-header -->
 
+    <!-- Vendor stats -->
+    <section class="content pt-0">
+        <div class="row">
+            <div class="col-lg-3 col-6">
+                <a href="{{ route('dashboard.vendors.index') }}" class="small-box d-block text-decoration-none">
+                    <div class="icon-chip chip-info"><i class="fas fa-store"></i></div>
+                    <h3>{{ number_format($stats['total']) }}</h3>
+                    <p>{{ trans('admin.Vendors') }}</p>
+                </a>
+            </div>
+            <div class="col-lg-3 col-6">
+                <a href="{{ route('dashboard.vendors.index', ['status' => \App\Models\Vendor::STATUS_ACTIVE]) }}" class="small-box d-block text-decoration-none">
+                    <div class="icon-chip chip-success"><i class="fas fa-eye"></i></div>
+                    <h3>{{ number_format($stats['visible']) }}</h3>
+                    <p>{{ trans('admin.Visible') }}</p>
+                </a>
+            </div>
+            <div class="col-lg-3 col-6">
+                <a href="{{ route('dashboard.vendors.index', ['status' => \App\Models\Vendor::STATUS_SUSPENDED]) }}" class="small-box d-block text-decoration-none">
+                    <div class="icon-chip chip-warning"><i class="fas fa-eye-slash"></i></div>
+                    <h3>{{ number_format($stats['hidden']) }}</h3>
+                    <p>{{ trans('admin.Hidden') }}</p>
+                </a>
+            </div>
+            <div class="col-lg-3 col-6">
+                <a href="{{ route('dashboard.vendors.index', ['has_phone' => 1]) }}" class="small-box d-block text-decoration-none">
+                    <div class="icon-chip chip-primary"><i class="fas fa-phone"></i></div>
+                    <h3>{{ number_format($stats['with_phone']) }}</h3>
+                    <p>{{ trans('admin.With phone') }}</p>
+                </a>
+            </div>
+        </div>
+    </section>
+
     <!--start filter-->
     @include('Dashboard.vendors.filter')
     <!--end filter-->
@@ -63,6 +97,18 @@
 
 @section('script')
 <script type="text/javascript">
+    var query = new URLSearchParams(window.location.search);
+
+    $('#code').val(query.get('code') || '');
+    $('#name').val(query.get('name') || '');
+    $('#phone').val(query.get('phone') || '');
+    $('#status').val(query.get('status') || '');
+    $('#has_phone').val(query.get('has_phone') || '');
+
+    if (['code', 'name', 'phone', 'status', 'has_phone'].some(function (key) { return query.get(key); })) {
+        $('.collapsed-card').removeClass('collapsed-card');
+    }
+
     var table = $('.data-table').DataTable({
         processing: true,
         serverSide: true,
@@ -73,6 +119,7 @@
             d.name = $('#name').val();
             d.phone = $('#phone').val();
             d.status = $('#status').val();
+            d.has_phone = $('#has_phone').val();
           }
         },
         columns: [
@@ -96,7 +143,7 @@
                 ],
     });
 
-  $(document).on('change keyup', '#code, #name, #phone, #status', function() {
+  $(document).on('change keyup', '#code, #name, #phone, #status, #has_phone', function() {
     table.ajax.reload();
   });
 </script>

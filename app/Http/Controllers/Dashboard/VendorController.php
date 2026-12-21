@@ -52,6 +52,18 @@ class VendorController extends Controller
                 $data->where('status', $request->status);
             }
 
+            if ($request->filled('has_phone')) {
+                if ((string) $request->has_phone === '1') {
+                    $data->whereNotNull('phone')
+                        ->whereRaw("TRIM(phone) <> ''");
+                } elseif ((string) $request->has_phone === '0') {
+                    $data->where(function ($query) {
+                        $query->whereNull('phone')
+                            ->orWhereRaw("TRIM(phone) = ''");
+                    });
+                }
+            }
+
             return DataTables::of($data)
                 ->addIndexColumn()
                 ->addColumn('status', function ($row) {
@@ -82,7 +94,22 @@ class VendorController extends Controller
                 ->make(true);
         }
 
-        return view('Dashboard.vendors.index');
+        $totals = Vendor::query()->selectRaw(
+            'COUNT(*) as total, ' .
+            'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as visible, ' .
+            'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as hidden, ' .
+            "COALESCE(SUM(CASE WHEN phone IS NOT NULL AND TRIM(phone) <> '' THEN 1 ELSE 0 END), 0) as with_phone",
+            [Vendor::STATUS_ACTIVE, Vendor::STATUS_SUSPENDED]
+        )->first();
+
+        return view('Dashboard.vendors.index')->with([
+            'stats' => [
+                'total'      => (int) $totals->total,
+                'visible'    => (int) $totals->visible,
+                'hidden'     => (int) $totals->hidden,
+                'with_phone' => (int) $totals->with_phone,
+            ],
+        ]);
     }
 
     public function importView()

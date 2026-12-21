@@ -120,5 +120,20 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-lg-12">
+            <div class="card card-outline card-info">
+                <div class="card-header">
+                    <h3 class="card-title">{{ trans('admin.Store permissions') }}</h3>
+                </div>
+                <div class="card-body">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="can_edit_store" value="1" id="can_edit_store"
+                            @if (old('can_edit_store', in_array('update-store', $vendorPermissions))) checked @endif>
+                        <label class="form-check-label" for="can_edit_store">{{ trans('admin.Edit store profile') }}</label>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

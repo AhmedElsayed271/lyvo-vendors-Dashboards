@@ -67,6 +67,30 @@
                         ])
                     </div>
 
+                    <div class="col-lg-2">
+                        <div class="form-group">
+                            <label>{{ trans('admin.Status') }}</label>
+                            <select class="form-control" name="status">
+                                <option value="">{{ trans('admin.All') }}</option>
+                                <option value="1" @selected((string) request('status') === '1')>{{ trans('admin.Active') }}</option>
+                                <option value="0" @selected((string) request('status') === '0')>{{ trans('admin.Inactive') }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-2">
+                        <div class="form-group">
+                            <label>{{ trans('admin.Needs attention') }}</label>
+                            <select class="form-control" name="missing">
+                                <option value="">{{ trans('admin.All') }}</option>
+                                <option value="image" @selected(request('missing') === 'image')>{{ trans('admin.Missing image') }}</option>
+                                <option value="translation" @selected(request('missing') === 'translation')>{{ trans('admin.Missing Arabic translation') }}</option>
+                                <option value="sku" @selected(request('missing') === 'sku')>{{ trans('admin.Missing SKU') }}</option>
+                                <option value="price" @selected(request('missing') === 'price')>{{ trans('admin.Zero price') }}</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="col-lg-2 d-flex align-items-end">
                         <button type="submit" class="btn btn-primary btn-block">
                             <i class="fas fa-search"></i> {{ trans('admin.filter') }}
