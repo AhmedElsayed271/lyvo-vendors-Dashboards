@@ -85,6 +85,15 @@
         display: flex;
         align-items: center;
         gap: 12px;
+        color: inherit;
+        text-decoration: none;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    a.product-stat-card:hover {
+        color: inherit;
+        text-decoration: none;
+        border-color: #cfd6dd;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, .06);
     }
     .product-stat-icon {
         width: 44px;
@@ -255,27 +264,27 @@
 
     <section class="content">
         <div class="product-stats-row">
-            <div class="product-stat-card">
+            <a href="{{ route('dashboard.products.index', request()->except(['status', 'page'])) }}" class="product-stat-card">
                 <div class="product-stat-icon stat-all"><i class="fas fa-box"></i></div>
                 <div>
                     <div class="product-stat-label">{{ trans('admin.All Products') }}</div>
                     <div class="product-stat-value">{{ $stats['all'] }}</div>
                 </div>
-            </div>
-            <div class="product-stat-card">
+            </a>
+            <a href="{{ route('dashboard.products.index', array_merge(request()->except(['status', 'page']), ['status' => 1])) }}" class="product-stat-card">
                 <div class="product-stat-icon stat-active"><i class="far fa-eye"></i></div>
                 <div>
                     <div class="product-stat-label">{{ trans('admin.Active on page') }}</div>
                     <div class="product-stat-value">{{ $stats['active'] }}</div>
                 </div>
-            </div>
-            <div class="product-stat-card">
+            </a>
+            <a href="{{ route('dashboard.products.index', array_merge(request()->except(['status', 'page']), ['status' => 0])) }}" class="product-stat-card">
                 <div class="product-stat-icon stat-draft"><i class="fas fa-list-ul"></i></div>
                 <div>
                     <div class="product-stat-label">{{ trans('admin.Draft on page') }}</div>
                     <div class="product-stat-value">{{ $stats['draft'] }}</div>
                 </div>
-            </div>
+            </a>
             <div class="product-stat-card">
                 <div class="product-stat-icon stat-chosen"><i class="far fa-check-square"></i></div>
                 <div>
