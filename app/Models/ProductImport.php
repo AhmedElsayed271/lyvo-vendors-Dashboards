@@ -17,6 +17,9 @@ class ProductImport extends Model
     public const MODE_STANDARD = 'standard';
     public const MODE_EXTERNAL = 'external';
 
+    public const ROLLBACK_NONE = 'none';
+    public const ROLLBACK_ROLLED_BACK = 'rolled_back';
+
     protected $table = 'product_imports';
 
     public $guarded = [];
@@ -31,6 +34,8 @@ class ProductImport extends Model
         'warning_count'  => 'integer',
         'started_at'     => 'datetime',
         'finished_at'    => 'datetime',
+        'rolled_back_at' => 'datetime',
+        'rollback_report' => 'array',
     ];
 
     //relations
@@ -49,10 +54,30 @@ class ProductImport extends Model
         return $this->hasMany(ProductImportItem::class)->orderBy('row_number');
     }
 
+    public function changes()
+    {
+        return $this->hasMany(ProductImportChange::class)->orderBy('row_number');
+    }
+
+    public function rolledBackBy()
+    {
+        return $this->belongsTo(User::class, 'rolled_back_by');
+    }
+
     //helpers
     public function isFinished()
     {
         return in_array($this->status, [self::STATUS_COMPLETED, self::STATUS_FAILED], true);
+    }
+
+    public function isRolledBack()
+    {
+        return $this->rollback_status === self::ROLLBACK_ROLLED_BACK;
+    }
+
+    public function canBeRolledBack()
+    {
+        return $this->status === self::STATUS_COMPLETED && !$this->isRolledBack();
     }
 
     public function progressPercent()

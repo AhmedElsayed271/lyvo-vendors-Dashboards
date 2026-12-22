@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Collection;
 use App\Models\ParentCollection;
 use App\Models\Product;
+use App\Models\ProductImport;
 use App\Models\ProductVideo;
 use App\Models\User;
 use App\Models\Vendor;
@@ -94,9 +95,12 @@ class ProductImportService
 
     protected $ActivityLogsService;
 
-    public function __construct(ActivityLogsService $ActivityLogsService)
+    protected $history;
+
+    public function __construct(ActivityLogsService $ActivityLogsService, ?ProductImportHistoryService $history = null)
     {
         $this->ActivityLogsService = $ActivityLogsService;
+        $this->history = $history ?: app(ProductImportHistoryService::class);
     }
 
     /**
@@ -122,6 +126,17 @@ class ProductImportService
         ];
 
         $canUpdate = $user->has_permission('update-products');
+
+        $import = ProductImport::create([
+            'vendor_id'  => $vendorId,
+            'mode'       => ProductImport::MODE_STANDARD,
+            'user_id'    => $user->id,
+            'token'      => Str::random(48),
+            'status'     => ProductImport::STATUS_RUNNING,
+            'can_update' => $canUpdate,
+            'total_rows' => count($rows),
+            'started_at' => now(),
+        ]);
 
         // Preload vendor products so we can match rows by SKU (or legacy title when SKU is still empty).
         $existingBySku = Product::where('vendor_id', $vendorId)
@@ -202,6 +217,7 @@ class ProductImportService
             }
 
             $isNew = $product === null;
+            $beforeSnapshot = $isNew ? null : $this->history->snapshotForChange($import->id, $product);
 
             try {
                 $product = $this->saveProduct($product, $clean, $vendorId, $user->id);
@@ -244,8 +260,19 @@ class ProductImportService
                 }
             }
 
+            $this->trackChange($import->id, $beforeSnapshot, $product, $rowNumber, $isNew);
+
             $this->log($product->id, $status, $user->id);
         }
+
+        $import->processed_rows = $summary['created'] + $summary['updated'] + $summary['failed'];
+        $import->created_count = $summary['created'];
+        $import->updated_count = $summary['updated'];
+        $import->failed_count = $summary['failed'];
+        $import->warning_count = count($summary['warnings']);
+        $import->status = ProductImport::STATUS_COMPLETED;
+        $import->finished_at = now();
+        $import->save();
 
         return $summary;
     }
@@ -263,7 +290,7 @@ class ProductImportService
      * @param  bool   $canUpdate
      * @return array{status:string,title:string,product_id:?int,message:?string,warnings:array}
      */
-    public function importRow(array $row, $rowNumber, $vendorId, User $user, $canUpdate = false)
+    public function importRow(array $row, $rowNumber, $vendorId, User $user, $canUpdate = false, $importId = null)
     {
         $result = [
             'status'     => 'failed',
@@ -321,6 +348,7 @@ class ProductImportService
         }
 
         $isNew = $product === null;
+        $beforeSnapshot = ($importId && !$isNew) ? $this->history->snapshotForChange((int) $importId, $product) : null;
 
         try {
             $product = $this->saveProduct($product, $clean, $vendorId, $user->id);
@@ -350,6 +378,8 @@ class ProductImportService
                 ];
             }
         }
+
+        $this->trackChange($importId, $beforeSnapshot, $product, $rowNumber, $isNew);
 
         $this->log($product->id, $status, $user->id);
 
@@ -664,7 +694,7 @@ class ProductImportService
      * @param  bool   $canUpdate
      * @return array{status:string,title:string,product_id:?int,message:?string,warnings:array}
      */
-    public function importExternalRow(array $row, $rowNumber, User $user, $canUpdate = false)
+    public function importExternalRow(array $row, $rowNumber, User $user, $canUpdate = false, $importId = null)
     {
         $result = [
             'status'     => 'failed',
@@ -759,6 +789,7 @@ class ProductImportService
         }
 
         $isNew = $product === null;
+        $beforeSnapshot = ($importId && !$isNew) ? $this->history->snapshotForChange((int) $importId, $product) : null;
 
         try {
             $product = $this->saveExternalProduct($product, $clean, $vendor->id, $user->id);
@@ -781,6 +812,8 @@ class ProductImportService
                 ];
             }
         }
+
+        $this->trackChange($importId, $beforeSnapshot, $product, $rowNumber, $isNew);
 
         $this->log($product->id, $isNew ? 'create' : 'update', $user->id);
 
@@ -1429,6 +1462,27 @@ class ProductImportService
             $ip,
             FILTER_VALIDATE_IP,
             FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+        );
+    }
+
+    /**
+     * Save the before/after snapshot of a product touched by an import.
+     */
+    private function trackChange($importId, ?array $beforeSnapshot, Product $product, $rowNumber, $isNew)
+    {
+        if (!$importId) {
+            return;
+        }
+
+        $afterSnapshot = $this->history->snapshotProduct($product);
+
+        $this->history->recordChange(
+            (int) $importId,
+            $product->id,
+            (int) $rowNumber,
+            $isNew ? 'created' : 'updated',
+            $isNew ? null : $beforeSnapshot,
+            $afterSnapshot
         );
     }
 

@@ -137,6 +137,17 @@
             </li>
           @endif
 
+          @if (auth('user')->user()->has_permission('read-product-imports'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.products.import.history.index')}}" class="nav-link {{request()->routeIs('dashboard.products.import.history.*')? 'active':''}}">
+                <i class="nav-icon fas fa-clock-rotate-left"></i>
+                <p>
+                  {{ trans('admin.Import History') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
           @if (auth('user')->user()->has_permission('create-products') && !auth('user')->user()->isVendor())
             <li class="nav-item">
               <a href="{{route('dashboard.sync.index')}}" class="nav-link {{request()->routeIs('dashboard.sync.*')? 'active':''}}">

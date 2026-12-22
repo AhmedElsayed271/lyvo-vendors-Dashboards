@@ -11,6 +11,7 @@ return [
         'parent-collections' => ['read', 'create', 'update', 'delete'],
         'vendors' => ['read', 'create', 'update', 'delete'],
         'products' => ['read', 'create', 'update', 'delete'],
+        'product-imports' => ['read', 'rollback'],
         'store' => ['update'],
         'store-logo' => ['update'],
         'store-phone' => ['update'],

@@ -130,6 +130,11 @@
                             <a href="{{ route('dashboard.products.import.template') }}" class="btn btn-outline-secondary btn-sm">
                                 <i class="fas fa-download"></i> {{ trans('admin.Download template') }}
                             </a>
+                            @if (auth('user')->user()->has_permission('read-product-imports'))
+                                <a href="{{ route('dashboard.products.import.history.index') }}" class="btn btn-outline-info btn-sm">
+                                    <i class="fas fa-clock-rotate-left"></i> {{ trans('admin.Import History') }}
+                                </a>
+                            @endif
                         </div>
 
                         <div class="card-footer">

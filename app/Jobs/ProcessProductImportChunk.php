@@ -95,14 +95,16 @@ class ProcessProductImportChunk implements ShouldQueue
                         (array) $item->payload,
                         (int) $item->row_number,
                         $user,
-                        (bool) $import->can_update
+                        (bool) $import->can_update,
+                        (int) $import->id
                     )
                     : $service->importRow(
                         (array) $item->payload,
                         (int) $item->row_number,
                         (int) $import->vendor_id,
                         $user,
-                        (bool) $import->can_update
+                        (bool) $import->can_update,
+                        (int) $import->id
                     );
             } catch (\Throwable $e) {
                 $result = [

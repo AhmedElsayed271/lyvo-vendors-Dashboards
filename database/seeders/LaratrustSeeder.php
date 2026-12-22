@@ -17,11 +17,13 @@ class LaratrustSeeder extends Seeder
     {
         foreach(config('global.roles') as $key => $values){
             foreach($values as $value){
-                $sub_role = Permission::firstOrCreate([
-                    'name'          => $value . '-' . $key,
-                    'display_name'  => $value . ' ' . $key,
-                    'description'   => $value . ' ' . $key,
-                ]);
+                $sub_role = Permission::firstOrCreate(
+                    ['name' => $value . '-' . $key],
+                    [
+                        'display_name'  => $value . ' ' . $key,
+                        'description'   => $value . ' ' . $key,
+                    ]
+                );
             }
         }
     }

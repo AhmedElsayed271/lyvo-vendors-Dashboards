@@ -341,6 +341,11 @@
                     <a href="{{ route('dashboard.products.import') }}" type="button" class="btn btn-success">
                         <i class="fas fa-file-import"></i> {{ trans('admin.Import Products') }}
                     </a>
+                    @if (auth('user')->user()->has_permission('read-product-imports'))
+                        <a href="{{ route('dashboard.products.import.history.index') }}" type="button" class="btn btn-outline-secondary">
+                            <i class="fas fa-clock-rotate-left"></i> {{ trans('admin.Import History') }}
+                        </a>
+                    @endif
                 @else
                     <a href="#" type="button" class="btn btn-info disabled">
                         <i class="fas fa-plus"></i> {{ trans('admin.Add Product') }}

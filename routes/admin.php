@@ -9,6 +9,7 @@ use App\Http\Controllers\Dashboard\HomeController;
 use App\Http\Controllers\Dashboard\ParentCollectionController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\ProductController;
+use App\Http\Controllers\Dashboard\ProductImportHistoryController;
 use App\Http\Controllers\Dashboard\ProfileController;
 use App\Http\Controllers\Dashboard\RoleController;
 use App\Http\Controllers\Dashboard\SettingController;
@@ -134,6 +135,9 @@ Route::group(
                     Route::get('/import/{id}/progress', [ProductController::class, 'importProgress'])->name('import.progress');
                     Route::post('/import', [ProductController::class, 'import'])->name('import.store');
                     Route::get('/import/template', [ProductController::class, 'importTemplate'])->name('import.template');
+                    Route::get('/import-history', [ProductImportHistoryController::class, 'index'])->name('import.history.index');
+                    Route::get('/import-history/{id}', [ProductImportHistoryController::class, 'show'])->name('import.history.show');
+                    Route::post('/import-history/{id}/rollback', [ProductImportHistoryController::class, 'rollback'])->name('import.history.rollback');
                     Route::get('/images', [ProductController::class, 'imageUploadView'])->name('images');
                     Route::post('/images', [ProductController::class, 'uploadImages'])->name('images.store');
                     Route::get('{id}/edit', [ProductController::class, 'edit'])->name('edit');
