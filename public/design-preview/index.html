@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lyvo Dashboard — Design Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --pv-primary: #4f46e5;
+      --pv-ink: #111827;
+      --pv-muted: #6b7280;
+      --pv-border: #e2e6ef;
+      --pv-ease: cubic-bezier(.2,.8,.2,1);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "Cairo", "Inter", "Segoe UI", Tahoma, sans-serif;
+      background: #eef1f7;
+      color: var(--pv-ink);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    html[lang="en"] body { font-family: "Inter", "Segoe UI", sans-serif; }
+
+    /* ---------- Preview toolbar ---------- */
+    .pv-bar {
+      flex: 0 0 auto;
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--pv-border);
+      box-shadow: 0 2px 10px rgba(16,24,40,.04);
+      position: relative;
+      z-index: 10;
+    }
+    .pv-brand { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+    .pv-logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      display: grid; place-items: center; color: #fff; font-size: 13px;
+      background: linear-gradient(135deg, #4f46e5, #818cf8);
+      box-shadow: 0 8px 16px -8px rgba(79,70,229,.7);
+    }
+    .pv-brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .pv-brand-text strong { font-size: 13px; font-weight: 800; letter-spacing: -.01em; }
+    .pv-brand-text small { font-size: 10px; color: var(--pv-muted); }
+    .pv-badge {
+      font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+      color: #4338ca; background: #eef2ff; border: 1px solid #e0e7ff;
+      padding: 2px 7px; border-radius: 999px; font-family: "Inter", sans-serif;
+    }
+
+    .pv-pages {
+      display: flex; align-items: center; gap: 4px;
+      flex: 1 1 auto; min-width: 0; overflow-x: auto;
+      padding: 3px; border-radius: 11px; background: #f4f6fb;
+      scrollbar-width: none;
+    }
+    .pv-pages::-webkit-scrollbar { display: none; }
+    .pv-page-btn {
+      flex: 0 0 auto;
+      border: 0; background: transparent; color: #5b6475;
+      font: inherit; font-size: 11.5px; font-weight: 600;
+      padding: 7px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+      transition: background-color 160ms, color 160ms, box-shadow 160ms;
+    }
+    .pv-page-btn:hover { color: var(--pv-ink); background: rgba(255,255,255,.7); }
+    .pv-page-btn.is-active { background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(16,24,40,.12); }
+
+    .pv-tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    .pv-seg {
+      display: inline-flex; padding: 3px; gap: 2px;
+      background: #f4f6fb; border: 1px solid #e7eaf2; border-radius: 10px;
+    }
+    .pv-seg button {
+      border: 0; background: transparent; color: var(--pv-muted);
+      font: inherit; font-size: 11px; font-weight: 600;
+      padding: 6px 9px; border-radius: 7px; cursor: pointer;
+      transition: background-color 160ms, color 160ms, box-shadow 160ms;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .pv-seg button:hover { color: var(--pv-ink); }
+    .pv-seg button.is-active { background: #fff; color: #4338ca; box-shadow: 0 1px 3px rgba(16,24,40,.14); }
+    .pv-seg button i { font-size: 11px; }
+
+    /* ---------- Stage / iframe ---------- */
+    .pv-stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: hidden;
+      padding: 16px;
+      background:
+        radial-gradient(#d6dbe7 1px, transparent 1px) 0 0 / 18px 18px,
+        #eef1f7;
+      transition: padding 260ms var(--pv-ease);
+    }
+    .pv-frame-wrap {
+      flex: 0 0 auto;
+      width: 1280px;
+      height: 100%;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px -28px rgba(16,24,40,.35), 0 4px 14px rgba(16,24,40,.08);
+      border: 1px solid rgba(255,255,255,.7);
+      transform-origin: top center;
+      margin-inline: auto;
+    }
+    .pv-frame-wrap[data-device="tablet"] { border-radius: 22px; }
+    .pv-frame-wrap[data-device="mobile"] { border-radius: 26px; }
+    #previewFrame { width: 100%; height: 100%; border: 0; display: block; background: #f4f6fb; }
+
+    .pv-device-labels { display: inline-flex; }
+
+    @media (max-width: 1080px) {
+      .pv-brand-text small, .pv-badge { display: none; }
+      .pv-device-labels { display: none; }
+      .pv-seg button { padding: 6px 8px; }
+    }
+    @media (max-width: 760px) {
+      .pv-bar { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+      .pv-pages { order: 3; flex-basis: 100%; }
+      .pv-tools { margin-inline-start: auto; }
+      .pv-stage { padding: 8px; }
+      .pv-frame-wrap { border-radius: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="pv-bar">
+    <div class="pv-brand">
+      <span class="pv-logo"><i class="fa-solid fa-bolt"></i></span>
+      <div class="pv-brand-text">
+        <strong>Lyvo</strong>
+        <small data-ar="معاينة التصميم التفاعلية" data-en="Interactive design preview">معاينة التصميم التفاعلية</small>
+      </div>
+      <span class="pv-badge">Preview</span>
+    </div>
+
+    <nav class="pv-pages" aria-label="Preview pages">
+      <button class="pv-page-btn" data-page="dashboard" data-ar="الرئيسية" data-en="Dashboard">الرئيسية</button>
+      <button class="pv-page-btn" data-page="products" data-ar="المنتجات" data-en="Products">المنتجات</button>
+      <button class="pv-page-btn" data-page="form" data-ar="نموذج منتج" data-en="Product form">نموذج منتج</button>
+      <button class="pv-page-btn" data-page="import" data-ar="الاستيراد" data-en="Import">الاستيراد</button>
+      <button class="pv-page-btn" data-page="login" data-ar="تسجيل الدخول" data-en="Login">تسجيل الدخول</button>
+      <button class="pv-page-btn" data-page="components" data-ar="نظام التصميم" data-en="Design system">نظام التصميم</button>
+    </nav>
+
+    <div class="pv-tools">
+      <div class="pv-seg" role="group" aria-label="Language">
+        <button type="button" data-lang="ar">العربية</button>
+        <button type="button" data-lang="en">English</button>
+      </div>
+      <div class="pv-seg" role="group" aria-label="Preview width">
+        <button type="button" data-device="desktop" title="Desktop"><i class="fa-solid fa-desktop"></i><span class="pv-device-labels">Desktop</span></button>
+        <button type="button" data-device="tablet" title="Tablet"><i class="fa-solid fa-tablet-screen-button"></i><span class="pv-device-labels">Tablet</span></button>
+        <button type="button" data-device="mobile" title="Mobile"><i class="fa-solid fa-mobile-screen-button"></i><span class="pv-device-labels">Mobile</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="pv-stage">
+    <div class="pv-frame-wrap" id="frameWrap" data-device="desktop">
+      <iframe id="previewFrame" title="Lyvo Dashboard design preview"></iframe>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const state = { page: 'dashboard', lang: 'ar', device: 'desktop' };
+      const DEVICE_WIDTHS = { desktop: 1200, tablet: 768, mobile: 390 };
+      const frame = document.getElementById('previewFrame');
+      const wrap = document.getElementById('frameWrap');
+      const stage = document.querySelector('.pv-stage');
+      const pageButtons = Array.from(document.querySelectorAll('.pv-page-btn'));
+      const langButtons = Array.from(document.querySelectorAll('[data-lang]'));
+      const deviceButtons = Array.from(document.querySelectorAll('[data-device]'));
+
+      function fitFrame() {
+        const cs = getComputedStyle(stage);
+        const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+        const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        const availW = Math.max(220, stage.clientWidth - padX);
+        const availH = Math.max(240, stage.clientHeight - padY);
+        const baseW = DEVICE_WIDTHS[state.device] || 1200;
+        const scale = Math.min(1, availW / baseW);
+        wrap.style.width = baseW + 'px';
+        wrap.style.height = Math.ceil(availH / scale) + 'px';
+        wrap.style.transform = 'scale(' + scale + ')';
+      }
+
+      function loadFrame() {
+        frame.src = 'app.html?page=' + encodeURIComponent(state.page) + '&lang=' + encodeURIComponent(state.lang);
+      }
+
+      function syncToolbar() {
+        document.documentElement.lang = state.lang;
+        document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+        document.body.style.fontFamily = state.lang === 'ar'
+          ? '"Cairo", "Inter", "Segoe UI", Tahoma, sans-serif'
+          : '"Inter", "Segoe UI", sans-serif';
+
+        pageButtons.forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.dataset.page === state.page);
+          btn.textContent = state.lang === 'ar' ? btn.dataset.ar : btn.dataset.en;
+        });
+
+        document.querySelectorAll('[data-ar][data-en]').forEach(function (el) {
+          if (el.classList.contains('pv-page-btn')) return;
+          el.textContent = state.lang === 'ar' ? el.dataset.ar : el.dataset.en;
+        });
+
+        langButtons.forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.dataset.lang === state.lang);
+        });
+        deviceButtons.forEach(function (btn) {
+          btn.classList.toggle('is-active', btn.dataset.device === state.device);
+        });
+        wrap.dataset.device = state.device;
+        fitFrame();
+      }
+
+      function go() {
+        syncToolbar();
+        loadFrame();
+      }
+
+      pageButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (state.page === btn.dataset.page) return;
+          state.page = btn.dataset.page;
+          go();
+        });
+      });
+
+      langButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (state.lang === btn.dataset.lang) return;
+          state.lang = btn.dataset.lang;
+          go();
+        });
+      });
+
+      deviceButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.device = btn.dataset.device;
+          syncToolbar();
+        });
+      });
+
+      window.addEventListener('message', function (event) {
+        const data = event.data || {};
+        if (!data || data.source !== 'lyvo-preview') return;
+        if (data.action === 'setPage' && data.page) {
+          state.page = data.page;
+          go();
+        } else if (data.action === 'setLang' && (data.lang === 'ar' || data.lang === 'en')) {
+          state.lang = data.lang;
+          go();
+        }
+      });
+
+      window.addEventListener('resize', fitFrame);
+
+      go();
+    })();
+  </script>
+</body>
+</html>

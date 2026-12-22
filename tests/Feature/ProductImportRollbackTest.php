@@ -357,6 +357,13 @@ class ProductImportRollbackTest extends TestCase
         $response->assertSessionHas('error');
         $response->assertSessionHas('rollback_conflicts');
 
+        $show = $this->actingAs($vendorUser, 'user')
+            ->get(route('dashboard.products.import.history.show', $import->id));
+        $show->assertOk();
+        $show->assertSee('Rollback blocked');
+        $show->assertSee('Product was modified after the import');
+        $show->assertSee('Changed fields');
+
         $product->refresh();
         $this->assertSame('Manual edit', $product->title);
         $this->assertSame(20.0, $product->price);
@@ -444,7 +451,8 @@ class ProductImportRollbackTest extends TestCase
 
         $this->actingAs($vendorUser, 'user')
             ->get(route('dashboard.products.import.history.show', $ownImport->id))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('Rollback not available');
 
         $this->actingAs($vendorUser, 'user')
             ->get(route('dashboard.products.import.history.show', $otherImport->id))
@@ -465,6 +473,11 @@ class ProductImportRollbackTest extends TestCase
             ->assertOk()
             ->assertSee('own-import.xlsx')
             ->assertSee('other-import.xlsx');
+
+        $this->actingAs($admin, 'user')
+            ->get(route('dashboard.products.import.history.show', $ownImport->id))
+            ->assertOk()
+            ->assertSee('No snapshot');
     }
 
     public function test_external_sync_import_can_be_rolled_back()

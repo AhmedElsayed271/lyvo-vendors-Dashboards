@@ -1,0 +1,201 @@
+/* ============================================================
+   Lyvo Dashboard — Design Preview
+   tokens.css : design tokens, base, motion, utilities
+   ============================================================ */
+
+:root {
+  /* Brand */
+  --color-primary: #4f46e5;
+  --color-primary-dark: #4338ca;
+  --color-primary-light: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --gradient-primary: linear-gradient(135deg, #4f46e5 0%, #6366f1 58%, #818cf8 100%);
+
+  /* Surfaces */
+  --color-bg: #f4f6fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8fafc;
+  --color-border: #e6e9f0;
+  --color-border-strong: #d5dae5;
+
+  /* Text */
+  --color-text: #1e2432;
+  --color-text-soft: #374151;
+  --color-muted: #6b7280;
+
+  /* Semantic */
+  --color-success: #10b981;
+  --color-success-text: #047857;
+  --color-success-bg: #ecfdf5;
+  --color-success-border: #a7f3d0;
+
+  --color-warning: #f59e0b;
+  --color-warning-text: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+
+  --color-danger: #ef4444;
+  --color-danger-text: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fecaca;
+
+  --color-info: #3b82f6;
+  --color-info-text: #1d4ed8;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #bfdbfe;
+
+  /* Sidebar */
+  --color-sidebar-bg: #111827;
+  --color-sidebar-bg-2: #0b1220;
+  --color-sidebar-text: #cbd5e1;
+  --color-sidebar-muted: #8b95a7;
+  --color-sidebar-hover: rgba(255, 255, 255, .06);
+  --color-sidebar-active: rgba(99, 102, 241, .20);
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow-md: 0 6px 18px -8px rgba(16, 24, 40, .14), 0 2px 6px rgba(16, 24, 40, .04);
+  --shadow-lg: 0 22px 48px -18px rgba(16, 24, 40, .24), 0 8px 18px rgba(16, 24, 40, .06);
+  --shadow-glow: 0 12px 28px -12px rgba(79, 70, 229, .55);
+
+  /* Focus */
+  --ring: 0 0 0 3px rgba(79, 70, 229, .24);
+  --ring-danger: 0 0 0 3px rgba(239, 68, 68, .20);
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-1: 160ms;
+  --dur-2: 220ms;
+  --dur-3: 300ms;
+
+  /* Type */
+  --font-en: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-ar: "Cairo", "Segoe UI", Tahoma, system-ui, sans-serif;
+
+  /* Layout */
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 82px;
+  --topbar-h: 68px;
+}
+
+/* ---------- Reset / base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  font-family: var(--font-en);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+html[lang="ar"] body { font-family: var(--font-ar); }
+
+body.is-login { background: #fff; }
+
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img, svg { display: block; max-width: 100%; }
+h1, h2, h3, h4, h5, p { margin: 0; }
+ul { margin: 0; padding: 0; list-style: none; }
+
+::selection { background: rgba(79, 70, 229, .18); }
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.num {
+  font-family: var(--font-en);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+[hidden] { display: none !important; }
+
+.muted { color: var(--color-muted); }
+.grow { flex: 1; min-width: 0; }
+.w-100 { width: 100%; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Custom scrollbar */
+* { scrollbar-width: thin; scrollbar-color: #cfd5e2 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #cfd5e2; border-radius: 999px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Motion ---------- */
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes ambientFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -18px, 0) scale(1.06); }
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .5; transform: scale(.88); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes barGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.reveal { animation: riseIn 420ms var(--ease) both; }
+
+.stagger > .reveal:nth-child(1) { animation-delay: 0ms; }
+.stagger > .reveal:nth-child(2) { animation-delay: 50ms; }
+.stagger > .reveal:nth-child(3) { animation-delay: 100ms; }
+.stagger > .reveal:nth-child(4) { animation-delay: 150ms; }
+.stagger > .reveal:nth-child(5) { animation-delay: 200ms; }
+.stagger > .reveal:nth-child(6) { animation-delay: 250ms; }
+.stagger > .reveal:nth-child(7) { animation-delay: 300ms; }
+.stagger > .reveal:nth-child(8) { animation-delay: 350ms; }
+
+.sep-chevron { font-size: 9px; color: #b3bccb; }
+[dir="rtl"] .sep-chevron { transform: scaleX(-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

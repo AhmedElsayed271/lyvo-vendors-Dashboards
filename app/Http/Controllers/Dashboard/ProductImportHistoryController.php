@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Models\ProductImport;
 use App\Models\ProductImportChange;
 use App\Models\ProductImportItem;
@@ -27,13 +28,25 @@ class ProductImportHistoryController extends Controller
     {
         $user = auth('user')->user();
 
-        $query = ProductImport::with(['vendor', 'user'])
-            ->withCount('changes')
-            ->orderByDesc('id');
+        $query = ProductImport::query();
 
         if ($user->isVendor()) {
             $query->where('vendor_id', $user->vendor->id);
-        } elseif ($request->filled('vendor_id')) {
+        }
+
+        $statsQuery = clone $query;
+        $stats = [
+            'total'       => (clone $statsQuery)->count(),
+            'completed'   => (clone $statsQuery)->where('status', ProductImport::STATUS_COMPLETED)->count(),
+            'rolled_back' => (clone $statsQuery)->where('rollback_status', ProductImport::ROLLBACK_ROLLED_BACK)->count(),
+            'failed'      => (clone $statsQuery)->where('status', ProductImport::STATUS_FAILED)->count(),
+        ];
+
+        $query->with(['vendor', 'user'])
+            ->withCount('changes')
+            ->orderByDesc('id');
+
+        if (!$user->isVendor() && $request->filled('vendor_id')) {
             $query->where('vendor_id', $request->vendor_id);
         }
 
@@ -65,12 +78,23 @@ class ProductImportHistoryController extends Controller
             $query->whereDate('created_at', '<=', $request->date_to);
         }
 
+        $hasFilters = $request->filled('user_id')
+            || $request->filled('status')
+            || $request->filled('rollback_status')
+            || $request->filled('mode')
+            || $request->filled('search')
+            || $request->filled('date_from')
+            || $request->filled('date_to')
+            || (!$user->isVendor() && $request->filled('vendor_id'));
+
         $imports = $query->paginate(20)->withQueryString();
 
         return view('Dashboard.products.import_history')->with([
-            'imports' => $imports,
-            'vendors' => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
-            'users'   => $user->isVendor() ? collect() : User::orderBy('name')->get(),
+            'imports'    => $imports,
+            'stats'      => $stats,
+            'hasFilters' => $hasFilters,
+            'vendors'    => $user->isVendor() ? collect() : Vendor::orderBy('name')->get(),
+            'users'      => $user->isVendor() ? collect() : User::orderBy('name')->get(),
         ]);
     }
 
@@ -78,14 +102,17 @@ class ProductImportHistoryController extends Controller
     {
         $user = auth('user')->user();
 
-        $import = ProductImport::with(['vendor', 'user', 'rolledBackBy'])->findOrFail($id);
+        $import = ProductImport::with(['vendor', 'user', 'rolledBackBy'])
+            ->withCount('changes')
+            ->findOrFail($id);
 
         $this->authorizeImport($import, $user);
 
         $changes = ProductImportChange::where('product_import_id', $import->id)
             ->orderBy('row_number')
             ->orderBy('id')
-            ->paginate(50);
+            ->paginate(50)
+            ->withQueryString();
 
         $issueItems = ProductImportItem::where('product_import_id', $import->id)
             ->where(function ($query) {
@@ -96,9 +123,10 @@ class ProductImportHistoryController extends Controller
             ->limit(500)
             ->get();
 
+        $hasRollbackPermission = $user->has_permission('rollback-product-imports');
         $preflight = null;
 
-        if ($user->has_permission('rollback-product-imports') && $import->canBeRolledBack()) {
+        if ($hasRollbackPermission && $import->canBeRolledBack() && $import->changes_count > 0) {
             $result = $this->rollbackService->preflight($import);
             $preflight = [
                 'ok'        => $result['ok'],
@@ -107,12 +135,42 @@ class ProductImportHistoryController extends Controller
             ];
         }
 
+        $actionCounts = ProductImportChange::where('product_import_id', $import->id)
+            ->selectRaw('action, COUNT(*) as aggregate')
+            ->groupBy('action')
+            ->pluck('aggregate', 'action');
+
+        $conflicts = collect($preflight['conflicts'] ?? [])
+            ->merge((array) session('rollback_conflicts', []))
+            ->all();
+
+        $productIds = $changes->pluck('product_id')
+            ->merge(array_map(function ($conflict) {
+                return $conflict['product_id'] ?? null;
+            }, $conflicts))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $existingProductIds = count($productIds)
+            ? Product::whereIn('id', $productIds)->pluck('id')->map(function ($id) {
+                return (int) $id;
+            })->all()
+            : [];
+
         return view('Dashboard.products.import_history_show')->with([
-            'import'      => $import,
-            'changes'     => $changes,
-            'issueItems'  => $issueItems,
-            'preflight'   => $preflight,
-            'canRollback' => $user->has_permission('rollback-product-imports') && $import->canBeRolledBack(),
+            'import'                 => $import,
+            'changes'                => $changes,
+            'issueItems'             => $issueItems,
+            'preflight'              => $preflight,
+            'canRollback'            => $hasRollbackPermission && $import->canBeRolledBack(),
+            'hasRollbackPermission'  => $hasRollbackPermission,
+            'rollbackCounts'         => [
+                'updated' => (int) ($actionCounts['updated'] ?? 0),
+                'created' => (int) ($actionCounts['created'] ?? 0),
+            ],
+            'existingProductIds'     => $existingProductIds,
         ]);
     }
 
