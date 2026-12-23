@@ -1,15 +1,22 @@
+@php
+  $appearance = \App\Support\Appearance::settings();
+  $fontsUrl = \App\Support\Appearance::googleFontsUrl($appearance);
+@endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() == 'ar' ? 'rtl' : 'ltr' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>@yield('title','App Name')</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>@yield('title', getSiteName()) — {{ getSiteName() }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
   <link rel="manifest" href="{{ asset('manifest.json') }}">
 
   <!-- Fonts -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  @if (app()->getLocale() == 'ar')
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  @if ($fontsUrl)
+    <link rel="stylesheet" href="{{ $fontsUrl }}">
   @endif
 
   <!-- Font Awesome -->
@@ -23,10 +30,12 @@
   <!-- Toastr -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastr@2.1.4/build/toastr.min.css">
 
-  <!-- App theme -->
-  <link rel="stylesheet" href="{{ asset('assets/admin/css/theme.css') }}">
+  <!-- App theme + live appearance variables -->
+  <link rel="stylesheet" href="{{ asset('assets/admin/css/theme.css') }}?v={{ @filemtime(public_path('assets/admin/css/theme.css')) ?: time() }}">
+  <style id="appearanceVars">{!! \App\Support\Appearance::cssVariables($appearance) !!}</style>
+  @yield('style')
 </head>
-<body class="hold-transition sidebar-mini layout-fixed">
+<body class="hold-transition sidebar-mini layout-fixed {{ \App\Support\Appearance::bodyClass($appearance) }}">
 <div class="wrapper">
 
 <!-- jQuery -->

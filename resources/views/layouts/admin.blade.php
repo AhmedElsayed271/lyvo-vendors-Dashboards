@@ -1,7 +1,4 @@
-@yield('style')
-
 @include('Dashboard.includes.header')
-
 
 @include('Dashboard.includes.navbar')
 
@@ -19,3 +16,5 @@
 
 @include('Dashboard.partials._session')
 @include('Dashboard.partials.popup')
+</body>
+</html>

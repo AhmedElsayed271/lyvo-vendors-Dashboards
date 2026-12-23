@@ -1,4 +1,3 @@
-
 @php
     $notificationUser = auth('user')->user();
     $notificationUnread = $notificationUser ? $notificationUser->unreadNotifications()->count() : 0;
@@ -8,16 +7,32 @@
   <!-- Navbar -->
   <nav class="main-header navbar navbar-expand navbar-white navbar-light">
     <!-- Left navbar links -->
-    <ul class="navbar-nav">
-      <li class="nav-item">
-        <a class="nav-link navbar-toggle" data-widget="pushmenu" href="#" role="button" aria-label="{{ trans('admin.Toggle sidebar') }}">
-          <i class="fas fa-bars"></i>
-        </a>
-      </li>
-    </ul>
+    <div class="topbar-start">
+      <ul class="navbar-nav">
+        <li class="nav-item">
+          <a class="nav-link navbar-toggle" data-widget="pushmenu" href="#" role="button" aria-label="{{ trans('admin.Toggle sidebar') }}">
+            <i class="fas fa-bars"></i>
+          </a>
+        </li>
+      </ul>
+      @if ($notificationUser && $notificationUser->has_permission('read-products'))
+        <form class="topbar-search" role="search" method="GET" action="{{ route('dashboard.products.index') }}">
+          <i class="fas fa-magnifying-glass"></i>
+          <input type="search" name="title" value="{{ request('title') }}" placeholder="{{ trans('admin.Search...') }}" aria-label="{{ trans('admin.Search...') }}">
+        </form>
+      @endif
+    </div>
 
     <!-- Right navbar links -->
     <ul class="navbar-nav ml-auto">
+      @if ($notificationUser && $notificationUser->has_permission('read-settings'))
+        <li class="nav-item">
+          <a href="{{ route('dashboard.settings.edit') }}#appearance" class="nav-link navbar-customize-link" title="{{ trans('admin.Customize appearance') }}" aria-label="{{ trans('admin.Customize appearance') }}">
+            <i class="fas fa-palette"></i>
+          </a>
+        </li>
+      @endif
+
       <li class="nav-item dropdown">
         <a class="nav-link navbar-notification-link" data-toggle="dropdown" href="#" role="button" aria-label="{{ trans('admin.Notifications') }}">
           <i class="far fa-bell"></i>
@@ -45,7 +60,7 @@
       </li>
 
       <li class="nav-item dropdown">
-        <a class="nav-link navbar-lang-link" data-toggle="dropdown" href="#">
+        <a class="nav-link navbar-lang-link" data-toggle="dropdown" href="#" aria-label="{{ trans('admin.Language') ?? 'Language' }}">
           <i class="fas fa-globe"></i>
           <span class="navbar-lang-code">{{ strtoupper(LaravelLocalization::getCurrentLocale()) }}</span>
           <i class="fas fa-chevron-down navbar-user-caret"></i>
@@ -66,16 +81,33 @@
 
       <li class="nav-item dropdown">
         <a class="nav-link navbar-user-link" data-toggle="dropdown" href="#">
-          <img src="{{auth('user')->user()->getImage()}}" class="navbar-user-avatar" alt="{{auth('user')->user()->name}}">
-          <span class="navbar-user-name">{{auth('user')->user()->name}}</span>
+          <img src="{{ $notificationUser->getImage() }}" class="navbar-user-avatar" alt="{{ $notificationUser->name }}">
+          <span class="navbar-user-meta">
+            <span class="navbar-user-name">{{ $notificationUser->name }}</span>
+            <span class="navbar-user-role">{{ $notificationUser->username ?: trans('admin.Admin') }}</span>
+          </span>
           <i class="fas fa-chevron-down navbar-user-caret"></i>
         </a>
-        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
-          <a href="{{route('dashboard.profile.edit')}}" class="dropdown-item">
+        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right user-dropdown-menu">
+          <div class="user-dropdown-head">
+            <strong>{{ $notificationUser->name }}</strong>
+            <span>{{ $notificationUser->email ?: $notificationUser->username }}</span>
+          </div>
+          <a href="{{ route('dashboard.profile.edit') }}" class="dropdown-item">
             <i class="fas fa-user"></i> {{ trans('admin.Profile') }}
           </a>
+          @if ($notificationUser->isVendor() && $notificationUser->canEditStore())
+            <a href="{{ route('dashboard.store.edit') }}" class="dropdown-item">
+              <i class="fas fa-store"></i> {{ trans('admin.My store') }}
+            </a>
+          @endif
+          @if ($notificationUser->has_permission('read-settings'))
+            <a href="{{ route('dashboard.settings.edit') }}#appearance" class="dropdown-item">
+              <i class="fas fa-palette"></i> {{ trans('admin.Customize appearance') }}
+            </a>
+          @endif
           <div class="dropdown-divider"></div>
-          <a href="{{route('dashboard.logout')}}" class="dropdown-item dropdown-item-danger">
+          <a href="{{ route('dashboard.logout') }}" class="dropdown-item dropdown-item-danger">
             <i class="fas fa-right-from-bracket"></i> {{ trans('admin.logout') }}
           </a>
         </div>

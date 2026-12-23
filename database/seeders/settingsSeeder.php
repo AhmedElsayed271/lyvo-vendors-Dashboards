@@ -16,7 +16,7 @@ class settingsSeeder extends Seeder
     {
         $role = Setting::firstOrCreate([
             'logo'          => 'logo.jpg',
-            'site_name'          => 'Name',
+            'site_name'          => 'Lyvo',
             'date_format'   => 'Y-m-d',
             'time_zone'     => 'Africa/Cairo',
         ]);
